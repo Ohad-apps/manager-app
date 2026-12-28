@@ -51,8 +51,8 @@ def commit(paths, message):
     git("add", *paths)
     if git("diff", "--cached", "--quiet").returncode == 0:
         return
-    git("-c", "user.name=manager-bot",
-        "-c", "user.email=manager-bot@users.noreply.github.com",
+    git("-c", "user.name=github-actions[bot]",
+        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
         "commit", "-m", message + " [skip ci]")
     for attempt in range(3):
         if git("push").returncode == 0:
@@ -112,19 +112,24 @@ def _pace():
 
 
 def call_model(system, user, max_tokens=800, images=None):
-    """Streaming call: reasoning/content to log = alive. 120s silence
-    watchdog, no total cap. 429/503: visible backoff, bounded retries."""
+    """Streaming call, thinking OFF (reasoning ate tiny budgets and returned
+    empty content, run 52367831876). Empty content retries with a larger
+    budget + direct-answer instruction; then a visible error. No fallback
+    to another model."""
     if not API_KEY:
         raise RuntimeError("NVIDIA_API_KEY secret is missing")
     content = ([{"type": "text", "text": user}] +
                [{"type": "image_url", "image_url": {"url": u}} for u in images]
                if images else user)
-    payload = {"model": MODEL, "temperature": 0.4, "max_tokens": max_tokens,
-               "stream": True,
-               "messages": [{"role": "system", "content": system},
-                            {"role": "user", "content": content}]}
+    budget = max(int(max_tokens), 256)
     last_err = None
-    for attempt in range(4):
+    empty_tries = 0
+    for attempt in range(6):
+        payload = {"model": MODEL, "temperature": 0.4, "max_tokens": budget,
+                   "stream": True,
+                   "chat_template_kwargs": {"enable_thinking": False},
+                   "messages": [{"role": "system", "content": system},
+                                {"role": "user", "content": content}]}
         _pace()
         req = urllib.request.Request(
             "https://integrate.api.nvidia.com/v1/chat/completions",
@@ -132,7 +137,7 @@ def call_model(system, user, max_tokens=800, images=None):
             headers={"Authorization": f"Bearer {API_KEY}",
                      "Content-Type": "application/json"})
         try:
-            out = []
+            out, reasoning, finish = [], [], None
             with urllib.request.urlopen(req, timeout=SILENCE_WATCHDOG_S) as r:
                 for raw in r:
                     line = raw.decode("utf-8", "replace").strip()
@@ -142,25 +147,48 @@ def call_model(system, user, max_tokens=800, images=None):
                     if data == "[DONE]":
                         break
                     try:
-                        delta = json.loads(data)["choices"][0].get("delta", {})
+                        choice = json.loads(data)["choices"][0]
                     except Exception:
                         continue
-                    piece = delta.get("reasoning_content") or delta.get("content") or ""
-                    if piece:
-                        print(piece, end="", flush=True)  # streamed = alive
-                        if delta.get("content"):
-                            out.append(delta["content"])
+                    finish = choice.get("finish_reason") or finish
+                    delta = choice.get("delta", {}) or {}
+                    msg = choice.get("message", {}) or {}
+                    c = delta.get("content") or msg.get("content") or ""
+                    rc = (delta.get("reasoning_content")
+                          or msg.get("reasoning_content") or "")
+                    if rc:
+                        reasoning.append(rc)
+                    if c:
+                        print(c, end="", flush=True)
+                        out.append(c)
             print()
             text = "".join(out)
-            if not text.strip():
-                raise RuntimeError(f"model {MODEL} returned empty content")
-            return text
+            if text.strip():
+                return text
+            # Reasoning-only / empty: salvage only if reasoning itself
+            # contains a complete usable artifact (JSON/HTML), else retry.
+            rtext = "".join(reasoning)
+            if ("<!doctype html" in rtext.lower() and "</html>" in rtext.lower()) or \
+               (rtext.strip().startswith("{") and rtext.strip().endswith("}")):
+                print("content empty; salvaged complete artifact from reasoning")
+                return rtext
+            empty_tries += 1
+            last_err = RuntimeError(
+                f"model {MODEL} returned empty content "
+                f"(finish={finish}, reasoning_chars={len(rtext)}, "
+                f"max_tokens={budget}, empty_try={empty_tries}/3)")
+            print("EMPTY CONTENT, retrying:", last_err, flush=True)
+            if empty_tries >= 3:
+                raise last_err
+            budget = min(budget * 2, 12000)
+            system = system + " Answer directly with the final output only."
+            continue
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", "replace")[:300]
             last_err = RuntimeError(f"NVIDIA HTTP {e.code}: {body}")
-            if e.code in (429, 503) and attempt < 3:
+            if e.code in (429, 503) and attempt < 5:
                 wait = int(e.headers.get("Retry-After") or (5 * (attempt + 1) ** 2))
-                print(f"NVIDIA {e.code}, backoff {wait}s (attempt {attempt+1}/4, "
+                print(f"NVIDIA {e.code}, backoff {wait}s (attempt {attempt+1}/6, "
                       f"requests so far {REQUESTS['count']})", flush=True)
                 time.sleep(min(wait, 90))
                 continue
@@ -291,7 +319,7 @@ def main():
     try:
         # Life-probe before spending real quota (visible, counted).
         mark("researcher", "working", "בדיקת חיים למודל")
-        call_model("Reply with OK only.", "ping", 5)
+        call_model("Reply with OK only.", "ping", 64)
         print(f"life-probe OK: {MODEL}")
 
         existing_html, existing_note = (None, "")
