@@ -2,6 +2,11 @@ name: manager build
 on:
   issues:
     types: [opened]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Existing [manager] issue number to (re)build
+        required: true
 
 permissions:
   contents: write
@@ -9,11 +14,37 @@ permissions:
   actions: write
 
 jobs:
+  resolve:
+    # Gate for both triggers: only Ohad, only [manager] issues.
+    runs-on: ubuntu-latest
+    outputs:
+      number: ${{ steps.issue.outputs.number }}
+      title: ${{ steps.issue.outputs.title }}
+      body: ${{ steps.issue.outputs.body }}
+    steps:
+      - id: issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          NUM: ${{ github.event.issue.number || inputs.issue_number }}
+        run: |
+          python3 - <<'PYEOF'
+          import json,os,urllib.request
+          num=os.environ["NUM"]
+          req=urllib.request.Request(f"https://api.github.com/repos/{os.environ['GITHUB_REPOSITORY']}/issues/{num}",headers={"Authorization":"Bearer "+os.environ["GH_TOKEN"],"Accept":"application/vnd.github+json"})
+          d=json.load(urllib.request.urlopen(req))
+          assert d["user"]["login"]=="ohadiyy", "gate: author is not ohadiyy"
+          assert d["title"].startswith("[manager]"), "gate: not a [manager] issue"
+          with open(os.environ["GITHUB_OUTPUT"],"a") as f:
+              f.write(f"number={num}\n")
+              for k in ("title","body"):
+                  f.write(f"{k}<<EOF_OUT\n{d.get(k) or ''}\nEOF_OUT\n")
+          PYEOF
+
   preflight:
     # Gate: only Ohad, only [manager] issues. Checks the publish token
     # exists before any model quota is spent. Token value is never printed,
     # never passed to the build job, and no generated code runs here.
-    if: github.event.issue.user.login == 'ohadiyy' && startsWith(github.event.issue.title, '[manager]')
+    needs: resolve
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -21,15 +52,15 @@ jobs:
         env:
           MANAGER_GITHUB_TOKEN: ${{ secrets.MANAGER_GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ needs.resolve.outputs.number }}
+          ISSUE_TITLE: ${{ needs.resolve.outputs.title }}
+          ISSUE_BODY: ${{ needs.resolve.outputs.body }}
         run: python3 scripts/publish.py --preflight
 
   build:
     # Model job. NVIDIA secret only. MANAGER_GITHUB_TOKEN is NOT in this
     # job's env, so the model can never see or leak it.
-    needs: preflight
+    needs: [resolve, preflight]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,9 +70,9 @@ jobs:
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ needs.resolve.outputs.number }}
+          ISSUE_TITLE: ${{ needs.resolve.outputs.title }}
+          ISSUE_BODY: ${{ needs.resolve.outputs.body }}
         run: python3 scripts/build.py
       - uses: actions/upload-artifact@v4
         with:
@@ -51,7 +82,7 @@ jobs:
   publish:
     # Only job with MANAGER_GITHUB_TOKEN. No model calls, and the generated
     # HTML is pushed as text, never executed.
-    needs: build
+    needs: [resolve, build]
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -63,7 +94,7 @@ jobs:
         env:
           MANAGER_GITHUB_TOKEN: ${{ secrets.MANAGER_GITHUB_TOKEN }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          ISSUE_NUMBER: ${{ github.event.issue.number }}
-          ISSUE_TITLE: ${{ github.event.issue.title }}
-          ISSUE_BODY: ${{ github.event.issue.body }}
+          ISSUE_NUMBER: ${{ needs.resolve.outputs.number }}
+          ISSUE_TITLE: ${{ needs.resolve.outputs.title }}
+          ISSUE_BODY: ${{ needs.resolve.outputs.body }}
         run: python3 scripts/publish.py
