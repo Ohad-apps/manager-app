@@ -1,2 +1,95 @@
-# manager-app
-Ohad's software factory: gallery, 2D office manager, agent pipeline
+# Manager App — Ohad's software factory
+
+- **Gallery:** https://ohad-apps.github.io/manager-app/
+- **Manager (iPhone-first):** https://ohad-apps.github.io/manager-app/manager/
+- **Repo:** https://github.com/Ohad-apps/manager-app
+
+Ohad is the boss. He writes a request in the manager office, submits it as a
+GitHub issue from his own account, and a team of NVIDIA-model agents builds it:
+researcher (spec), designer (visual direction), one lead builder (writes the
+core), tester (mechanical QA), critic (content review). Every generated app
+gets **its own new repo** `Ohad-apps/<slug>` with GitHub Pages, and the
+gallery indexes everything.
+
+## How a build runs
+
+1. Manager UI opens a prefilled `[manager]` issue. Ohad submits it himself.
+   That is the security gate: the workflow only runs for issues authored by
+   `ohadiyy` with a `[manager]` title. Nobody else can spend the quota.
+2. **Preflight job** checks the publish token exists, before any model quota
+   is spent. Missing token = visible stop with setup instructions.
+3. **Build job** calls NVIDIA (`NVIDIA_API_KEY` org secret; default model
+   `nvidia/nemotron-3.5-super-vl-120b-a12b`, probed alive 2026-12-28; GLM was
+   silent in the same probe). One lead writer; helpers around it. Bounded
+   repair rounds (max 2). Per-agent status is republished to `status.json`
+   at every step, truthfully: only the working agent shows working.
+4. **Publish job** creates the app repo, pushes the generated files as text,
+   enables Pages, updates the gallery index, and comments links on the issue.
+
+Failures are visible: status, error registry entry, and an issue comment.
+No silent fallback to another model or to a folder. A skipped check is
+reported as skipped, never as passed.
+
+## One-time setup: MANAGER_GITHUB_TOKEN
+
+Actions' built-in `GITHUB_TOKEN` cannot create organization repos, so repo
+creation needs a PAT that Ohad creates and adds himself:
+
+1. Create a fine-grained token: https://github.com/settings/personal-access-tokens/new
+   - Resource owner: `Ohad-apps`
+   - Repository access: all repositories (including future ones, so new app
+     repos are covered)
+   - Permissions: Administration, Contents, Workflows, Pages — read and write
+   - Short expiry
+2. Add it as a secret named `MANAGER_GITHUB_TOKEN`:
+   https://github.com/Ohad-apps/manager-app/settings/secrets/actions
+
+Security boundaries:
+
+- The token exists **only** in the preflight/publish jobs. It is never in the
+  build job's environment, so model calls never see it.
+- Model-generated code is never executed in any job that holds the token; it
+  is pushed as text.
+- The BYOK key typed in the manager UI stays in that browser's localStorage
+  only. It is never sent to this repo.
+- Token scope is still broad (org-wide repo administration). Short expiry and
+  deleting it when not building are the mitigations. This is Ohad's decision.
+
+## Repo layout and the quality question
+
+This repo holds only the platform: manager, gallery, registry, pipeline.
+Generated apps do **not** pile up here; each gets its own repo. Builder
+context is scoped to spec + relevant lessons + target app only, never the
+whole repo, so a growing gallery does not degrade build quality. Complex or
+large projects (CAD-scale, APK, Godot/Unity) also get their own repo; the
+manager links to them and the gallery indexes both kinds.
+
+- `index.html` + `projects.json` — gallery
+- `manager/` — 2D office manager app
+- `status.json` — live per-agent status, republished by the pipeline
+- `registry/errors.json` — every fixed error, counted, with the check added
+- `registry/lessons.md` — lessons loaded into builder context when relevant
+- `scripts/build.py` — model job (no publish token)
+- `scripts/publish.py` — publish job (only place the token exists)
+
+## Limits (v1, honest)
+
+- Generated output is a single-file web app. APK/Godot/Unity builds are
+  roadmap, not v1.
+- PDF/image uploads: names attach to the request; contents are not parsed
+  yet. Text files (`.txt`/`.md`) are inlined.
+- Direct NVIDIA chat from the manager UI may be blocked by CORS; the failure
+  is shown, not faked. Building through GitHub does not depend on it.
+- Mechanical QA only (size, title, placeholders, interactivity). No device
+  testing of generated apps.
+- NVIDIA free endpoint: 40 requests/minute, endpoints can be flaky or die.
+  The pipeline stops visibly instead of silently switching models.
+
+## Roadmap
+
+- APK / Godot / Unity app repos from the same office
+- PDF/image content parsing into the spec
+- Mockup approval step before the lead builder writes code
+- Per-model error statistics from the registry
+
+MIT license.
