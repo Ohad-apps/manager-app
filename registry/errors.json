@@ -175,6 +175,17 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-28"
+  },
+  {
+   "id": "E-017",
+   "project": "manager-app/evolution-lab",
+   "category": "qa-no-visual",
+   "error": "app passed mechanical QA and published looking horrible; nobody rendered it",
+   "cause": "tester checked ids/markers in code only, no screenshot, no vision judge",
+   "fix": "visual QA: Playwright screenshots iPhone+desktop, vision model scores polish, defects return to builder within max 2 repairs",
+   "check": "visual score >=6 and no critical defects before publish; vision 503 = skipped visible, never passed",
+   "count": 1,
+   "date": "2026-12-28"
   }
  ]
 }
