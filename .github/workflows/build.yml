@@ -1,0 +1,62 @@
+name: manager build
+on:
+  issues:
+    types: [opened]
+
+permissions:
+  contents: write
+  issues: write
+
+jobs:
+  preflight:
+    # Gate: only Ohad, only [manager] issues. Checks the publish token
+    # exists before any model quota is spent. Token value is never printed,
+    # never passed to the build job, and no generated code runs here.
+    if: github.event.issue.user.login == 'ohadiyy' && startsWith(github.event.issue.title, '[manager]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: check publish token exists
+        env:
+          MANAGER_GITHUB_TOKEN: ${{ secrets.MANAGER_GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python3 scripts/publish.py --preflight
+
+  build:
+    # Model job. NVIDIA secret only. MANAGER_GITHUB_TOKEN is NOT in this
+    # job's env, so the model can never see or leak it.
+    needs: preflight
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: lead builder + helpers
+        env:
+          NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_BODY: ${{ github.event.issue.body }}
+        run: python3 scripts/build.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: build-output
+          path: build-output/
+
+  publish:
+    # Only job with MANAGER_GITHUB_TOKEN. No model calls, and the generated
+    # HTML is pushed as text, never executed.
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: build-output
+          path: build-output/
+      - name: create repo, push app, enable Pages
+        env:
+          MANAGER_GITHUB_TOKEN: ${{ secrets.MANAGER_GITHUB_TOKEN }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+        run: python3 scripts/publish.py
