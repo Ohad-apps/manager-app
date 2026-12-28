@@ -131,6 +131,28 @@
    "fix": "Missing-id check added to qa_gate; rerun",
    "id": "E-012",
    "project": "manager-app / evolution-lab"
+  },
+  {
+   "id": "E-013",
+   "project": "manager-app/evolution-lab",
+   "category": "qa",
+   "error": "QA gate: placeholder/broken marker: undefined",
+   "cause": "builder output failed mechanical/identity QA",
+   "fix": "bounded repairs exhausted, visible stop",
+   "check": "identity + mechanical QA gate before publish",
+   "count": 1,
+   "date": "2026-12-28"
+  },
+  {
+   "id": "E-014",
+   "project": "manager-app/evolution-lab",
+   "category": "pipeline",
+   "error": "QA gate failed after repairs: placeholder/broken marker: undefined",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-28"
   }
  ]
 }
