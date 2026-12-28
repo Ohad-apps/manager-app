@@ -7,27 +7,34 @@
 Ohad is the boss. He writes a request in the manager office, submits it as a
 GitHub issue from his own account, and a team of NVIDIA-model agents builds it:
 researcher (spec), designer (visual direction), one lead builder (writes the
-core), tester (mechanical QA), critic (content review). Every generated app
-gets **its own new repo** `Ohad-apps/<slug>` with GitHub Pages, and the
-gallery indexes everything.
+core), tester (mechanical QA), critic (content review). Ohad picks the destination in the
+manager: a **new repo** with a name he chooses, or an **existing repo** the
+agents focus on and work on at its root. No folder option. The gallery
+indexes everything.
 
 ## How a build runs
 
-1. Manager UI opens a prefilled `[manager]` issue. Ohad submits it himself.
-   That is the security gate: the workflow only runs for issues authored by
-   `ohadiyy` with a `[manager]` title. Nobody else can spend the quota.
-2. **Preflight job** checks the publish token exists, before any model quota
-   is spent. Missing token = visible stop with setup instructions.
+1. Manager UI: pick destination — new repo (type the name; live
+   taken/free check) or existing repo (dropdown of org repos). It opens a
+   prefilled `[manager]` issue with a machine-readable destination block.
+   Ohad submits it himself. That is the security gate: the workflow only
+   runs for issues authored by `ohadiyy` with a `[manager]` title. Nobody
+   else can spend the quota.
+2. **Preflight job** checks the publish token and the destination before
+   any model quota is spent: explicit new name already taken, or existing
+   repo not found = visible stop, no silent rename.
 3. **Build job** calls NVIDIA (`NVIDIA_API_KEY` org secret; default model
    `nvidia/nemotron-3.5-super-vl-120b-a12b`, probed alive 2026-12-28; GLM was
    silent in the same probe). One lead writer; helpers around it. Bounded
    repair rounds (max 2). Per-agent status is republished to `status.json`
    at every step, truthfully: only the working agent shows working.
-4. **Publish job** creates the app repo, pushes the generated files as text,
-   enables Pages, updates the gallery index, and comments links on the issue.
+4. **Publish job** creates exactly the named new repo, or pushes into the
+   chosen existing repo at its root (update/repair in place if `index.html`
+   already exists; the repo's README/LICENSE are never overwritten),
+   enables Pages if needed, updates the gallery index, and comments links.
 
 Failures are visible: status, error registry entry, and an issue comment.
-No silent fallback to another model or to a folder. A skipped check is
+No silent fallback to another model, and no silent repo rename. A skipped check is
 reported as skipped, never as passed.
 
 ## One-time setup: MANAGER_GITHUB_TOKEN
@@ -58,7 +65,8 @@ Security boundaries:
 ## Repo layout and the quality question
 
 This repo holds only the platform: manager, gallery, registry, pipeline.
-Generated apps do **not** pile up here; each gets its own repo. Builder
+Generated apps do **not** pile up here; each lives in its own repo
+(new, or the existing repo Ohad pointed the team at). Builder
 context is scoped to spec + relevant lessons + target app only, never the
 whole repo, so a growing gallery does not degrade build quality. Complex or
 large projects (CAD-scale, APK, Godot/Unity) also get their own repo; the
@@ -69,6 +77,7 @@ manager links to them and the gallery indexes both kinds.
 - `status.json` — live per-agent status, republished by the pipeline
 - `registry/errors.json` — every fixed error, counted, with the check added
 - `registry/lessons.md` — lessons loaded into builder context when relevant
+- `scripts/destination.py` — destination block parsing/validation
 - `scripts/build.py` — model job (no publish token)
 - `scripts/publish.py` — publish job (only place the token exists)
 
