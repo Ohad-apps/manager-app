@@ -2,11 +2,11 @@
  "updated": "2026-12-28 20:03 UTC",
  "issue": 2,
  "task": "Build from scratch. Ignore the current broken version and rebuild the whole app",
- "requests": 0,
+ "requests": 1,
  "agents": {
   "researcher": {
    "state": "working",
-   "note": "בדיקת חיים למודל"
+   "note": "קורא קבצים מצורפים"
   },
   "designer": {
    "state": "idle",
