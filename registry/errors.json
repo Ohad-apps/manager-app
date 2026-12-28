@@ -186,6 +186,17 @@
    "check": "visual score >=6 and no critical defects before publish; vision 503 = skipped visible, never passed",
    "count": 1,
    "date": "2026-12-28"
+  },
+  {
+   "id": "E-018",
+   "project": "manager-app/evolution-lab",
+   "category": "pipeline",
+   "error": "NVIDIA HTTP 503: {\"error\":{\"message\":\"content safety screening is temporarily unavailable\"}}",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-28"
   }
  ]
 }
