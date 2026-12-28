@@ -1,20 +1,20 @@
 {
- "updated": "2026-12-28 21:18 UTC",
+ "updated": "2026-12-28 21:27 UTC",
  "issue": 1,
  "task": "בנה מעבדת אבולוציה בעברית RTL. מאות יצורים צבעוניים שוחים במסך, כל אחד עם מוח קט",
- "requests": 3,
+ "requests": 0,
  "agents": {
   "researcher": {
-   "state": "done",
-   "note": "מפרט מוכן"
+   "state": "working",
+   "note": "בדיקת חיים למודל"
   },
   "designer": {
-   "state": "done",
-   "note": "מוקאפ מוכן ומצולם"
+   "state": "idle",
+   "note": ""
   },
   "lead": {
-   "state": "working",
-   "note": "בונה"
+   "state": "idle",
+   "note": ""
   },
   "tester": {
    "state": "idle",
