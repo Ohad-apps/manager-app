@@ -17,8 +17,8 @@
    "note": "תיקון 1"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 2"
+   "state": "failed",
+   "note": "JS references missing element ids: ['foodEnergyVal', 'foodRateVal', 'graph', 'mu"
   },
   "critic": {
    "state": "idle",
