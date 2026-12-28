@@ -8,6 +8,8 @@ issue comment. No silent fallback: if the chosen model fails, we stop.
 import json, os, re, subprocess, sys, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from destination import parse_destination, describe
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = os.environ.get("MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
@@ -130,6 +132,27 @@ def qa_gate(html, title):
     return problems
 
 
+def fetch_existing_index(repo):
+    """Public read of existing app (org repos are public). Build job has no
+    publish token, by design. Returns (html_or_None, note)."""
+    try:
+        req = urllib.request.Request(
+            f"https://api.github.com/repos/Ohad-apps/{repo}",
+            headers={"Accept": "application/vnd.github+json"})
+        with urllib.request.urlopen(req, timeout=30) as r:
+            branch = json.loads(r.read()).get("default_branch", "main")
+        req = urllib.request.Request(
+            f"https://raw.githubusercontent.com/Ohad-apps/{repo}/{branch}/index.html")
+        with urllib.request.urlopen(req, timeout=30) as r:
+            return r.read().decode("utf-8", "replace"), branch
+    except urllib.error.HTTPError as e:
+        if e.code == 404:
+            return None, "no existing index.html (new app in this repo)"
+        return None, f"existing-app check HTTP {e.code} (continuing, noted)"
+    except Exception as e:
+        return None, f"existing-app check failed: {e} (continuing, noted)"
+
+
 def lessons():
     p = ROOT / "registry" / "lessons.md"
     return p.read_text()[:3000] if p.exists() else ""
@@ -137,15 +160,21 @@ def lessons():
 
 
 def main():
-    slug = slugify(TITLE)
+    dest = parse_destination(BODY, TITLE)
+    slug = dest["repo"]
     task = re.sub(r"^\[manager\]\s*", "", TITLE)[:80]
     states = {}
     try:
         states["researcher"] = ("working", "מפרט")
         set_status(task, states)
+        existing_html, existing_note = (None, "")
+        if dest["mode"] == "existing":
+            existing_html, existing_note = fetch_existing_index(dest["repo"])
+            print("destination:", describe(dest), "|", existing_note)
         spec = call_model(
             "You are the researcher in a software factory. Write a short build spec: goal, screens, features, data. Hebrew or English matching the request. No code.",
-            f"Request title: {TITLE}\n\n{BODY[:6000]}", 700)
+            f"Request title: {TITLE}\nDestination: {describe(dest)}\n"
+            f"Existing app: {existing_note}\n\n{BODY[:6000]}", 700)
         states["researcher"] = ("done", "מפרט מוכן")
 
         states["designer"] = ("working", "עיצוב")
@@ -166,6 +195,11 @@ def main():
                 "Rules: one self-contained HTML file, inline CSS/JS, no external assets, "
                 "mobile-first, works offline, real functionality not a mockup, "
                 "Hebrew RTL if the request is Hebrew. Output ONLY the HTML in a code block.")
+            if existing_html:
+                prompt += ("\n\nUPDATE/REPAIR of the existing app in this repo "
+                           "(pinned: same app, same identity, improve it, do "
+                           "not replace it with an unrelated app). Current "
+                           f"index.html:\n{existing_html[:9000]}")
             if problems and attempt:
                 prompt += f"\n\nFix these QA problems from the previous attempt: {problems}\nPrevious HTML:\n{html[:9000]}"
             html = extract_html(call_model(
@@ -194,7 +228,9 @@ def main():
         out.mkdir(exist_ok=True)
         (out / "index.html").write_text(html)
         (out / "meta.json").write_text(json.dumps(
-            {"slug": slug, "task": task, "spec": spec, "design": design,
+            {"slug": slug, "task": task, "destination": dest,
+             "existing_app": bool(existing_html),
+             "spec": spec, "design": design,
              "critique": critique}, ensure_ascii=False))
         set_status(task, states)
         commit(["status.json", "registry/errors.json"],
