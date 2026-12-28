@@ -146,11 +146,11 @@
   {
    "id": "E-014",
    "project": "manager-app/evolution-lab",
-   "category": "pipeline",
+   "category": "qa-false-positive",
    "error": "QA gate failed after repairs: placeholder/broken marker: undefined",
-   "cause": "see issue log",
-   "fix": "visible stop, no silent fallback",
-   "check": "status + registry + issue comment on every failure",
+   "cause": "qa_gate substring-matched 'undefined' anywhere, including legitimate JS typeof/=== undefined checks",
+   "fix": "Flag undefined only as visible rendered text (>undefined<, title/heading, textContent/innerHTML assignment, placeholder/value/alt/title attr); dry tests added",
+   "check": "test_pipeline: typeof undefined passes, visible undefined fails",
    "count": 1,
    "date": "2026-12-28"
   }
