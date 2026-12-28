@@ -17,8 +17,8 @@
    "note": "בנוי"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 2"
+   "state": "done",
+   "note": "בדיקות עברו"
   },
   "critic": {
    "state": "idle",
