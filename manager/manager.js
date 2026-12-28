@@ -128,7 +128,7 @@ $("submit").addEventListener("click",()=>{
     :"Destination: EXISTING repo Ohad-apps/"+dest.repo+" (focus on this repo, work at its root; update/repair if it already has an app)";
   const destBlock="<!-- manager-destination\n"+JSON.stringify({mode:dest.mode,repo:dest.repo})+"\n-->";
   const body=["Type: "+$("type").value,destHuman,destBlock,"","## Request",prompt,
-    attachedNames.length?"\n## Attached files (names only in v1, text files inlined below)\n"+attachedNames.map(n=>"- "+n).join("\n"):"",
+    attachedNames.length?"\n## Files Ohad will attach in this issue (PDF/images: attach here in GitHub so the team can read them; text files inlined below)\n"+attachedNames.map(n=>"- "+n).join("\n"):"",
     attachedText].join("\n");
   const url="https://github.com/Ohad-apps/manager-app/issues/new?title="+encodeURIComponent(title)+"&body="+encodeURIComponent(body);
   feed("בונה ראשי","פותח Issue מוכן. שלח אותו מהחשבון שלך והצוות מתחיל.");
