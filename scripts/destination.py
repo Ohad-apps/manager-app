@@ -50,6 +50,26 @@ def parse_destination(body, title=""):
     return {"mode": mode, "repo": repo, "explicit": True}
 
 
+def resolve_effective(dest, root=None):
+    """Rerun of an issue whose 'new' repo the factory already created
+    (it is in projects.json) is an in-place upgrade, not a name clash.
+    A taken name that is NOT ours still fails visibly in preflight."""
+    if dest["mode"] != "new":
+        return dest
+    try:
+        import pathlib
+        root = pathlib.Path(root) if root else \
+            pathlib.Path(__file__).resolve().parent.parent
+        data = json.loads((root / "projects.json").read_text())
+        projects = data.get("projects", data) if isinstance(data, dict) else data
+        known = {p.get("repo") or p.get("name") for p in projects}
+    except Exception:
+        known = set()
+    if dest["repo"] in known:
+        return {**dest, "mode": "existing", "rerun_upgrade": True}
+    return dest
+
+
 def site_url(dest):
     return f"https://ohad-apps.github.io/{dest['repo']}/"
 
