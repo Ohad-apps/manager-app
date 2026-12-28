@@ -22,7 +22,7 @@ assert att.sniff_kind(b"%PDF-1.7 x") == "pdf"
 assert att.sniff_kind(b"\x89PNG\r\n\x1a\nrest") == "image"
 assert att.sniff_kind(b"\xff\xd8\xff\xe0") == "image"
 assert att.sniff_kind(b"hello", "https://x/y.pdf") == "pdf"
-assert att.sniff_kind(b"hello", "https://x/y.bin") == "unknown"
+assert att.sniff_kind(b"hello", "https://x/y.txt") == "text"
 uri = att.image_data_uri(b"\xff\xd8\xff" + b"\x00" * 50)
 assert uri.startswith("data:image/jpeg;base64,")
 prompt = att.summary_prompt("[manager] app", ["[PDF u, 2 pages]\nhello"], 2)
