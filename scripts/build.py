@@ -261,10 +261,21 @@ def qa_gate(html, spec):
         problems.append("missing viewport meta (mobile)")
     if not is_complete_html(html):
         problems.append("incomplete HTML (truncated, no </html>)")
-    for marker in ("lorem ipsum", "TODO", "placeholder text", "undefined",
+    for marker in ("lorem ipsum", "TODO", "placeholder text",
                    "[object object]"):
         if marker.lower() in low:
             problems.append(f"placeholder/broken marker: {marker}")
+    # "undefined" is legitimate JS (typeof x !== 'undefined', x === undefined).
+    # Flag only when it would be rendered as visible text to the user.
+    visible_undefined = (
+        r">\s*undefined\s*<"                                   # >undefined<
+        r"|<title>[^<]*\bundefined\b"                          # title text
+        r"|<h[1-6][^>]*>[^<]*\bundefined\b"                    # heading text
+        r"|\b(?:textContent|innerText|innerHTML)\s*=\s*['\"`][^'\"`]*\bundefined\b"
+        r"|\bdocument\.title\s*=\s*['\"`][^'\"`]*\bundefined\b"
+        r"|\b(?:placeholder|value|alt|title)\s*=\s*['\"][^'\"]*\bundefined\b")
+    if re.search(visible_undefined, html, re.I):
+        problems.append("placeholder/broken marker: visible 'undefined' text")
     if "<script" not in low and "<button" not in low:
         problems.append("no interactive element found")
     if low.count("<script") != low.count("</script>"):
