@@ -197,6 +197,17 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-28"
+  },
+  {
+   "id": "E-019",
+   "project": "manager-app/evolution-lab",
+   "category": "pipeline",
+   "error": "NVIDIA HTTP 502: {\"type\":\"about:blank\",\"title\":\"Bad Gateway\",\"status\":502,\"detail\":\"Upstream request failed.\"}\n",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-28"
   }
  ]
 }
