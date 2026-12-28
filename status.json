@@ -17,8 +17,8 @@
    "note": "תיקון 2"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 3"
+   "state": "failed",
+   "note": "JS references missing element ids: ['canvas', 'info']"
   },
   "critic": {
    "state": "idle",
