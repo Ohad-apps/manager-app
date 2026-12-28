@@ -7,6 +7,10 @@ on:
       issue_number:
         description: Existing [manager] issue number to (re)build
         required: true
+      extra_instruction:
+        description: Optional extra emphasis for this rerun (e.g. UI/UX)
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -77,6 +81,7 @@ jobs:
           ISSUE_NUMBER: ${{ needs.resolve.outputs.number }}
           ISSUE_TITLE: ${{ needs.resolve.outputs.title }}
           ISSUE_BODY: ${{ needs.resolve.outputs.body }}
+          EXTRA_INSTRUCTION: ${{ inputs.extra_instruction }}
         run: python3 scripts/build.py
       - uses: actions/upload-artifact@v4
         with:
