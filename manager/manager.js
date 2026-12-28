@@ -51,11 +51,83 @@ function feed(who,text,err){
   const d=document.createElement("div");d.className="msg"+(err?" err":"");
   d.innerHTML="<b>"+escapeHtml(who)+":</b> "+escapeHtml(text);$("feed").prepend(d);
 }
+// --- Destination: new repo (name Ohad picks) OR existing repo to work on ---
+let destMode="new", nameState="unknown"; // free | taken | invalid | unknown
+const REPO_RE=/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
+function validRepoName(n){return REPO_RE.test(n)&&!n.includes("..")&&!/\.git$/i.test(n);}
+function setDest(mode){
+  destMode=mode;
+  $("dest-new").classList.toggle("on",mode==="new");
+  $("dest-existing").classList.toggle("on",mode==="existing");
+  $("new-repo-box").hidden=mode!=="new";
+  $("existing-repo-box").hidden=mode!=="existing";
+}
+$("dest-new").addEventListener("click",()=>setDest("new"));
+$("dest-existing").addEventListener("click",()=>setDest("existing"));
+
+let checkTimer=null;
+$("new-repo").addEventListener("input",()=>{
+  const name=$("new-repo").value.trim(), hint=$("new-repo-hint");
+  clearTimeout(checkTimer);
+  if(!name){nameState="unknown";hint.className="hint";hint.textContent="הצוות ייצור את Ohad-apps/<השם שתבחר> עם Pages.";return;}
+  if(!validRepoName(name)){nameState="invalid";hint.className="hint bad";
+    hint.textContent="שם לא תקין: אותיות אנגליות, מספרים, נקודה, מקף וקו תחתון בלבד.";return;}
+  nameState="unknown";hint.className="hint";hint.textContent="בודק אם השם פנוי…";
+  checkTimer=setTimeout(async()=>{
+    try{
+      const r=await fetch("https://api.github.com/repos/Ohad-apps/"+encodeURIComponent(name));
+      if($("new-repo").value.trim()!==name)return;
+      if(r.status===404){nameState="free";hint.className="hint ok";
+        hint.textContent="השם פנוי: Ohad-apps/"+name;}
+      else if(r.ok){nameState="taken";hint.className="hint bad";
+        hint.textContent="השם תפוס. בחר שם אחר, או עבור ל״ריפו קיים״ ועבוד עליו.";}
+      else{nameState="unknown";hint.className="hint";
+        hint.textContent="לא הצלחתי לבדוק זמינות (HTTP "+r.status+"). הבדיקה הסופית בפייפליין, לפני בזבוז מכסה.";}
+    }catch(e){nameState="unknown";hint.className="hint";
+      hint.textContent="בדיקת הזמינות נכשלה. הבדיקה הסופית בפייפליין, לפני בזבוז מכסה.";}
+  },450);
+});
+
+// Existing-repo dropdown: projects.json first (always works), then merge
+// the live org list from the public GitHub API. Rate limit = keep local list.
+function fillRepoSelect(names){
+  const cur=$("existing-repo").value;
+  const uniq=[...new Set(names)].sort((a,b)=>a.localeCompare(b));
+  $("existing-repo").innerHTML=uniq.map(n=>`<option value="${escapeHtml(n)}">${escapeHtml(n)}</option>`).join("");
+  if(uniq.includes(cur))$("existing-repo").value=cur;
+}
+fetch("../projects.json").then(r=>r.json()).then(d=>{
+  fillRepoSelect(d.projects.map(p=>p.repo));
+  return fetch("https://api.github.com/orgs/Ohad-apps/repos?per_page=100&sort=updated");
+}).then(r=>{if(!r.ok)throw new Error("HTTP "+r.status);return r.json();})
+  .then(list=>fillRepoSelect([...$("existing-repo").options].map(o=>o.value)
+    .concat(list.map(x=>x.name))))
+  .catch(()=>{/* rate limit/offline: projects.json list stays, shown as-is */});
+
+function chosenDestination(){
+  if(destMode==="new"){
+    const name=$("new-repo").value.trim();
+    if(!name)return{error:"בחר שם לריפו החדש, או עבור ל״ריפו קיים״."};
+    if(!validRepoName(name))return{error:"שם הריפו לא תקין: אותיות אנגליות, מספרים, נקודה, מקף וקו תחתון בלבד."};
+    if(nameState==="taken")return{error:"השם "+name+" תפוס. בחר שם אחר, או עבור ל״ריפו קיים״."};
+    return{mode:"new",repo:name};
+  }
+  const repo=$("existing-repo").value;
+  if(!repo)return{error:"בחר ריפו קיים מהרשימה."};
+  return{mode:"existing",repo};
+}
+
 $("submit").addEventListener("click",()=>{
   const prompt=$("prompt").value.trim();
   if(!prompt){feed("בונה ראשי","כתוב קודם מה לבנות.",true);return;}
+  const dest=chosenDestination();
+  if(dest.error){feed("בונה ראשי",dest.error,true);return;}
   const title="[manager] "+prompt.split("\n")[0].slice(0,80);
-  const body=["Type: "+$("type").value,"","## Request",prompt,
+  const destHuman=dest.mode==="new"
+    ?"Destination: NEW repo Ohad-apps/"+dest.repo+" (create exactly this name; if taken, stop visibly)"
+    :"Destination: EXISTING repo Ohad-apps/"+dest.repo+" (focus on this repo, work at its root; update/repair if it already has an app)";
+  const destBlock="<!-- manager-destination\n"+JSON.stringify({mode:dest.mode,repo:dest.repo})+"\n-->";
+  const body=["Type: "+$("type").value,destHuman,destBlock,"","## Request",prompt,
     attachedNames.length?"\n## Attached files (names only in v1, text files inlined below)\n"+attachedNames.map(n=>"- "+n).join("\n"):"",
     attachedText].join("\n");
   const url="https://github.com/Ohad-apps/manager-app/issues/new?title="+encodeURIComponent(title)+"&body="+encodeURIComponent(body);
