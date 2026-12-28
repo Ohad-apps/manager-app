@@ -37,6 +37,11 @@ button.alt{background:transparent;color:var(--sage);border:1.5px solid var(--sag
 .repo .links{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
 .repo a{text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600}
 table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-top:1px solid var(--line);padding:7px 4px;text-align:right;vertical-align:top}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.seg button{margin:0;background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:12px 8px;font-size:15px}
+.seg button.on{background:var(--sage);color:#fff;border-color:var(--sage)}
+.hint{font-size:13px;margin-top:6px;min-height:18px;color:#5a655e}
+.hint.ok{color:var(--ok);font-weight:700}.hint.bad{color:var(--bad);font-weight:700}
 </style>
 </head>
 <body>
@@ -66,6 +71,21 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-top:1px so
 <h2>בקשה חדשה לצוות</h2>
 <label>סוג</label>
 <select id="type"><option value="website">אתר</option><option value="web game">משחק דפדפן</option><option value="app idea">רעיון לאפליקציה</option><option value="fix">תיקון</option></select>
+<label>איפה הצוות יעבוד?</label>
+<div class="seg" role="group" aria-label="בחירת ריפו">
+<button type="button" id="dest-new" class="on">ריפו חדש</button>
+<button type="button" id="dest-existing">ריפו קיים</button>
+</div>
+<div id="new-repo-box">
+<label>שם הריפו החדש</label>
+<input id="new-repo" dir="ltr" placeholder="my-new-app" autocomplete="off" autocapitalize="none" spellcheck="false">
+<div class="hint" id="new-repo-hint">הצוות ייצור את Ohad-apps/&lt;השם שתבחר&gt; עם Pages.</div>
+</div>
+<div id="existing-repo-box" hidden>
+<label>ריפו קיים שהצוות יעבוד עליו</label>
+<select id="existing-repo" dir="ltr"></select>
+<div class="hint">הסוכנים יתמקדו בריפו הזה ויעבדו עליו. אם כבר יש בו אתר, זו תהיה עדכון/תיקון שלו, לא כפילות.</div>
+</div>
 <label>מה לבנות?</label>
 <textarea id="prompt" placeholder="לדוגמה: אתר בעברית שמתכנן סוף שבוע בתל אביב, עם תקציב וקישורים"></textarea>
 <label>קבצים (PDF, תמונות, טקסט)</label>
@@ -80,7 +100,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-top:1px so
 
 <section>
 <h2>הקמה חד־פעמית: טוקן ליצירת ריפואים</h2>
-<p class="note">כל אפליקציה שהצוות בונה מקבלת ריפו חדש משלה עם Pages. בשביל זה צריך פעם אחת טוקן:</p>
+<p class="note">הצוות עובד או על ריפו חדש בשם שאתה בוחר, או על ריפו קיים שתבחר. בשביל זה צריך פעם אחת טוקן:</p>
 <p class="note">1. <a href="https://github.com/settings/personal-access-tokens/new">צור טוקן fine-grained</a>: resource owner <b>Ohad-apps</b>, כל הריפואים כולל עתידיים, הרשאות Administration / Contents / Workflows / Pages במצב read-write, תפוגה קצרה.</p>
 <p class="note">2. הוסף אותו כסיקרט בשם <b>MANAGER_GITHUB_TOKEN</b> ב<a href="https://github.com/Ohad-apps/manager-app/settings/secrets/actions">הגדרות הסיקרטים של הריפו</a>.</p>
 <p class="note">הטוקן קיים רק במשימת הפרסום. המודל לא רואה אותו, והקוד שהוא מייצר לא רץ איתו. בלי הטוקן הבנייה עוצרת מיד ומסבירה, בלי לבזבז מכסה.</p>
