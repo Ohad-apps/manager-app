@@ -78,6 +78,7 @@ manager links to them and the gallery indexes both kinds.
 - `registry/errors.json` — every fixed error, counted, with the check added
 - `registry/lessons.md` — lessons loaded into builder context when relevant
 - `scripts/destination.py` — destination block parsing/validation
+- `scripts/attachments.py` — vision intake: download, PDF text, image downscale
 - `scripts/build.py` — model job (no publish token)
 - `scripts/publish.py` — publish job (only place the token exists)
 
@@ -85,8 +86,14 @@ manager links to them and the gallery indexes both kinds.
 
 - Generated output is a single-file web app. APK/Godot/Unity builds are
   roadmap, not v1.
-- PDF/image uploads: names attach to the request; contents are not parsed
-  yet. Text files (`.txt`/`.md`) are inlined.
+- Attachments: text files (`.txt`/`.md`) are inlined by the manager UI.
+  PDF/images are attached by Ohad in the GitHub issue step (a prefilled
+  issue URL cannot carry files); the pipeline downloads them, extracts PDF
+  text (pypdf, max 30 pages / 12k chars), downscales images, and the vision
+  model summarizes them into the spec. Limits: max 8 files, 15MB each;
+  scanned/image-only PDFs yield little text (reported, not hidden).
+  Attachment failures are recorded in the registry and warned on the
+  issue; the build continues with the prompt only.
 - Direct NVIDIA chat from the manager UI may be blocked by CORS; the failure
   is shown, not faked. Building through GitHub does not depend on it.
 - Mechanical QA only (size, title, placeholders, interactivity). No device
