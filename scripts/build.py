@@ -191,7 +191,7 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6):
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", "replace")[:300]
             last_err = RuntimeError(f"NVIDIA HTTP {e.code}: {body}")
-            if e.code in (429, 503) and attempt < max_http_retries - 1:
+            if e.code in (429, 502, 503) and attempt < max_http_retries - 1:
                 wait = int(e.headers.get("Retry-After") or (5 * (attempt + 1) ** 2))
                 print(f"NVIDIA {e.code}, backoff {wait}s (attempt {attempt+1}/6, "
                       f"requests so far {REQUESTS['count']})", flush=True)
