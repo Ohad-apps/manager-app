@@ -153,6 +153,28 @@
    "check": "test_pipeline: typeof undefined passes, visible undefined fails",
    "count": 1,
    "date": "2026-12-28"
+  },
+  {
+   "id": "E-015",
+   "project": "manager-app/evolution-lab",
+   "category": "qa",
+   "error": "QA gate: JS references missing element ids: ['canvas', 'info']",
+   "cause": "builder output failed mechanical/identity QA",
+   "fix": "bounded repairs exhausted, visible stop",
+   "check": "identity + mechanical QA gate before publish",
+   "count": 1,
+   "date": "2026-12-28"
+  },
+  {
+   "id": "E-016",
+   "project": "manager-app/evolution-lab",
+   "category": "pipeline",
+   "error": "QA gate failed after repairs: JS references missing element ids: ['canvas', 'info']",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-28"
   }
  ]
 }
