@@ -21,8 +21,8 @@
    "note": "בדיקות עברו"
   },
   "critic": {
-   "state": "idle",
-   "note": ""
+   "state": "working",
+   "note": "מבקר"
   }
  }
 }
