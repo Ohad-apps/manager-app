@@ -17,8 +17,8 @@
    "note": "תיקון 1"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 2"
+   "state": "failed",
+   "note": "incomplete HTML (truncated, no </html>); unbalanced <script> tags; JS references"
   },
   "critic": {
    "state": "idle",
