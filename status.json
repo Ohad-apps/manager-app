@@ -13,8 +13,8 @@
    "note": "כיוון עיצובי מוכן"
   },
   "lead": {
-   "state": "working",
-   "note": "תיקון 3"
+   "state": "failed",
+   "note": "QA gate failed after repairs: placeholder/broken marker: undefined"
   },
   "tester": {
    "state": "failed",
