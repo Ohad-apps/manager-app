@@ -538,9 +538,20 @@ def main():
             if mockup_shot and Path(mockup_shot).exists():
                 mockup_img = ["data:image/png;base64," + base64.b64encode(
                     Path(mockup_shot).read_bytes()).decode()]
-            html = continue_html(extract_html(call_model(
-                "You are the lead builder. You write the whole core yourself.",
-                prompt, 6000, images=mockup_img)))
+            try:
+                html = continue_html(extract_html(call_model(
+                    "You are the lead builder. You write the whole core yourself.",
+                    prompt, 6000, images=mockup_img)))
+            except RuntimeError as e:
+                if not (mockup_img and "503" in str(e)):
+                    raise
+                # Image input hit NVIDIA safety-screening 503. Same model,
+                # drop only the image, mockup HTML still in prompt. Visible.
+                print("builder image 503; retrying text-only:", e)
+                mark("lead", "working", "503 על תמונת מוקאפ, בונה בלי תמונה")
+                html = continue_html(extract_html(call_model(
+                    "You are the lead builder. You write the whole core yourself.",
+                    prompt, 6000)))
             mark("tester", "working", f"בדיקה {attempt + 1} מכנית + ויזואלית")
             # Mechanical QA and screenshot capture in parallel.
             with ThreadPoolExecutor(max_workers=2) as ex:
