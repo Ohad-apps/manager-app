@@ -74,6 +74,10 @@ jobs:
           fetch-depth: 0
       - name: vision intake deps (PDF text + image downscale)
         run: pip install --quiet pypdf Pillow
+      - name: visual QA deps (headless Chromium screenshots)
+        run: |
+          pip install --quiet playwright
+          playwright install --with-deps chromium
       - name: lead builder + helpers
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
@@ -84,9 +88,11 @@ jobs:
           EXTRA_INSTRUCTION: ${{ inputs.extra_instruction }}
         run: python3 scripts/build.py
       - uses: actions/upload-artifact@v4
+        if: always()
         with:
           name: build-output
           path: build-output/
+          if-no-files-found: ignore
 
   publish:
     # Only job with MANAGER_GITHUB_TOKEN. No model calls, and the generated
