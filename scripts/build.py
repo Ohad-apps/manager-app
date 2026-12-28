@@ -481,7 +481,7 @@ def main():
                 "is the visual target the builder must match.",
                 f"Request title: {TITLE}\n\n{BODY[:4000]}"
                 + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""),
-                4000)
+                6000)
         with ThreadPoolExecutor(max_workers=2) as ex:
             f_spec, f_mock = ex.submit(do_research), ex.submit(do_design)
             spec = f_spec.result()
@@ -489,7 +489,7 @@ def main():
         mark("researcher", "done", "מפרט מוכן")
         design = {"mockup": "static HTML/CSS mockup screenshot is the target"}
         mockup_shot = None
-        if mockup_html and is_complete_html(mockup_html):
+        if mockup_html:  # partial mockup still renders; screenshot is the target
             try:
                 shots, _ = screenshot_html(
                     mockup_html, ROOT / "build-output" / "screenshots")
