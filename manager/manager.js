@@ -28,11 +28,13 @@ function drawAgents(status){
   $("statusline").innerHTML=AGENTS.map(a=>{
     const s=(status.agents&&status.agents[a.id])||{state:"idle",note:""};
     return `<div class="st"><span><b>${a.name}</b>${s.note?" · "+escapeHtml(s.note):""}</span><span class="pill ${s.state}">${STATE[s.state]||s.state}</span></div>`;
-  }).join("")+(status.updated?`<div class="note">עודכן: ${escapeHtml(status.updated)}${status.issue?" · Issue #"+status.issue:""}</div>`:"");
+  }).join("")+(status.updated?`<div class="note">עודכן: ${escapeHtml(status.updated)}${status.issue?" · Issue #"+status.issue:""}${status.requests?" · בקשות מודל: "+status.requests:""}</div>`:"");
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function loadStatus(){
-  try{const r=await fetch("../status.json?t="+Date.now());drawAgents(await r.json());}
+  try{let r=await fetch("https://raw.githubusercontent.com/Ohad-apps/manager-app/main/status.json?t="+Date.now());
+    if(!r.ok)r=await fetch("../status.json?t="+Date.now());
+    drawAgents(await r.json());}
   catch(e){$("statusline").textContent="לא הצלחתי לקרוא סטטוס: "+e;}
 }
 loadStatus();setInterval(loadStatus,30000);
