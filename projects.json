@@ -1,1 +1,102 @@
-{"projects":[{"desc":"מפעל התוכנה: בקשה מהאייפון, סוכנים בונים, תוצאה חיה.","he":"המשרד והגלריה","manager":"https://ohad-apps.github.io/manager-app/manager/","name":"Manager App","repo":"manager-app","site":"https://ohad-apps.github.io/manager-app/","type":"platform"},{"desc":"פלטפורמה שבה מודל חיצוני בונה אפליקציות מ־issues.","he":"יוצר האפליקציות","name":"Appcreator","repo":"Appcreator","site":"https://ohad-apps.github.io/Appcreator/","type":"platform"},{"desc":"עיר תלת־ממדית, כל אפליקציה היא בניין, אתה ראש העיר.","he":"עיר ה־AI","name":"AI City","repo":"ai-city","site":"https://ohad-apps.github.io/ai-city/","type":"site"},{"desc":"גלריית מודלים תלת־ממדיים שנוצרים מבקשות.","he":"גלריית תלת־ממד","name":"chat3d","repo":"chat3d","site":"https://ohad-apps.github.io/chat3d/","type":"site"},{"desc":"תרגול ארכיטקטורת מערכות מול לקוח מדומה.","he":"סימולציית אדריכל AI","name":"AI Architect Sim","repo":"ai-architect-sim","site":"https://ohad-apps.github.io/ai-architect-sim/","type":"site"},{"desc":"מנוע סרטוני וידאו אנכיים 9:16 מבקשות.","he":"סטודיו שורטס","name":"Shorts Studio","release":"https://github.com/Ohad-apps/shortstudio/releases/tag/short-4-50793268884","repo":"shortstudio","type":"platform"},{"desc":"CAD ידידותי לטאבלט: סקיצה, תוכנית חיה ותלת־ממד.","he":"אפליקציית אדריכלות","name":"Vibechitect","release":"https://github.com/Ohad-apps/vibechitect/releases/tag/apk-60","repo":"vibechitect","type":"apk"},{"desc":"עורך וידאו לטאבלט שהסוכן עורך בו לפי בקשה.","he":"עורך וידאו סוכן","name":"aven","release":"https://github.com/Ohad-apps/aven/releases/tag/apk-13","repo":"aven","type":"apk"},{"desc":"עוזר BYOK מעוצב לטאבלט עם שליטה במסך.","he":"עוזר AI לטאבלט","name":"Tablet AI Assistant","release":"https://github.com/Ohad-apps/tablet-ai-assistant/releases/tag/apk-100","repo":"tablet-ai-assistant","type":"apk"},{"desc":"משחק אינקרמנטלי לטאבלט: לנקות מיליון גרגרים.","he":"משחק מיליון הגרגרים","name":"Grain Zero","release":"https://github.com/Ohad-apps/grain-zero/releases/tag/apk-5","repo":"grain-zero","type":"apk"},{"desc":"תוסף כרום/אדג׳ שגולש ובוחר בשבילך, עם המפתח שלך.","he":"סוכן דפדפן","name":"Browser Agent BYOK","release":"https://github.com/Ohad-apps/browser-agent-byok/releases/tag/v0.1.0","repo":"browser-agent-byok","type":"extension"}],"updated":"2026-12-28"}
+{
+ "projects": [
+  {
+   "desc": "מפעל התוכנה: בקשה מהאייפון, סוכנים בונים, תוצאה חיה.",
+   "he": "המשרד והגלריה",
+   "manager": "https://ohad-apps.github.io/manager-app/manager/",
+   "name": "Manager App",
+   "repo": "manager-app",
+   "site": "https://ohad-apps.github.io/manager-app/",
+   "type": "platform"
+  },
+  {
+   "name": "evolution-lab",
+   "he": "מעבדת אבולוציה",
+   "desc": "יצורים צבעוניים עם מוח קטן, תורשה ומוטציות, טורפים וגרפים חיים.",
+   "type": "site",
+   "repo": "evolution-lab",
+   "site": "https://ohad-apps.github.io/evolution-lab/"
+  },
+  {
+   "desc": "פלטפורמה שבה מודל חיצוני בונה אפליקציות מ־issues.",
+   "he": "יוצר האפליקציות",
+   "name": "Appcreator",
+   "repo": "Appcreator",
+   "site": "https://ohad-apps.github.io/Appcreator/",
+   "type": "platform"
+  },
+  {
+   "desc": "עיר תלת־ממדית, כל אפליקציה היא בניין, אתה ראש העיר.",
+   "he": "עיר ה־AI",
+   "name": "AI City",
+   "repo": "ai-city",
+   "site": "https://ohad-apps.github.io/ai-city/",
+   "type": "site"
+  },
+  {
+   "desc": "גלריית מודלים תלת־ממדיים שנוצרים מבקשות.",
+   "he": "גלריית תלת־ממד",
+   "name": "chat3d",
+   "repo": "chat3d",
+   "site": "https://ohad-apps.github.io/chat3d/",
+   "type": "site"
+  },
+  {
+   "desc": "תרגול ארכיטקטורת מערכות מול לקוח מדומה.",
+   "he": "סימולציית אדריכל AI",
+   "name": "AI Architect Sim",
+   "repo": "ai-architect-sim",
+   "site": "https://ohad-apps.github.io/ai-architect-sim/",
+   "type": "site"
+  },
+  {
+   "desc": "מנוע סרטוני וידאו אנכיים 9:16 מבקשות.",
+   "he": "סטודיו שורטס",
+   "name": "Shorts Studio",
+   "release": "https://github.com/Ohad-apps/shortstudio/releases/tag/short-4-50793268884",
+   "repo": "shortstudio",
+   "type": "platform"
+  },
+  {
+   "desc": "CAD ידידותי לטאבלט: סקיצה, תוכנית חיה ותלת־ממד.",
+   "he": "אפליקציית אדריכלות",
+   "name": "Vibechitect",
+   "release": "https://github.com/Ohad-apps/vibechitect/releases/tag/apk-60",
+   "repo": "vibechitect",
+   "type": "apk"
+  },
+  {
+   "desc": "עורך וידאו לטאבלט שהסוכן עורך בו לפי בקשה.",
+   "he": "עורך וידאו סוכן",
+   "name": "aven",
+   "release": "https://github.com/Ohad-apps/aven/releases/tag/apk-13",
+   "repo": "aven",
+   "type": "apk"
+  },
+  {
+   "desc": "עוזר BYOK מעוצב לטאבלט עם שליטה במסך.",
+   "he": "עוזר AI לטאבלט",
+   "name": "Tablet AI Assistant",
+   "release": "https://github.com/Ohad-apps/tablet-ai-assistant/releases/tag/apk-100",
+   "repo": "tablet-ai-assistant",
+   "type": "apk"
+  },
+  {
+   "desc": "משחק אינקרמנטלי לטאבלט: לנקות מיליון גרגרים.",
+   "he": "משחק מיליון הגרגרים",
+   "name": "Grain Zero",
+   "release": "https://github.com/Ohad-apps/grain-zero/releases/tag/apk-5",
+   "repo": "grain-zero",
+   "type": "apk"
+  },
+  {
+   "desc": "תוסף כרום/אדג׳ שגולש ובוחר בשבילך, עם המפתח שלך.",
+   "he": "סוכן דפדפן",
+   "name": "Browser Agent BYOK",
+   "release": "https://github.com/Ohad-apps/browser-agent-byok/releases/tag/v0.1.0",
+   "repo": "browser-agent-byok",
+   "type": "extension"
+  }
+ ],
+ "updated": "2026-12-28"
+}
