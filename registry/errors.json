@@ -98,6 +98,28 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-28"
+  },
+  {
+   "category": "endpoint",
+   "cause": "Thinking/reasoning consumed tiny max_tokens (life-probe 5), content empty",
+   "check": "enable_thinking=false, max_tokens>=256, empty-content retry x3 then visible error",
+   "count": 1,
+   "date": "2026-12-28",
+   "error": "model returned empty content on first real build (run 52367831876)",
+   "fix": "Thinking off for builder, budget floor, bounded empty retries, reasoning salvage only for complete artifact",
+   "project": "manager-app/evolution-lab",
+   "id": "E-010"
+  },
+  {
+   "category": "identity",
+   "cause": "manager-bot@users.noreply.github.com belongs to a real unrelated GitHub user",
+   "check": "grep bot identity = 41898282+github-actions[bot]@users.noreply.github.com",
+   "count": 1,
+   "date": "2026-12-28",
+   "error": "Bot commits attributed to unrelated Manager-Bot user (orange avatar)",
+   "fix": "Commit identity changed to github-actions[bot] everywhere",
+   "project": "manager-app",
+   "id": "E-011"
   }
  ]
 }
