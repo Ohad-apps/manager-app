@@ -1,12 +1,12 @@
 {
- "updated": "2026-12-28 19:23 UTC",
+ "updated": "2026-12-28 19:27 UTC",
  "issue": 1,
  "task": "בנה מעבדת אבולוציה בעברית RTL. מאות יצורים צבעוניים שוחים במסך, כל אחד עם מוח קט",
- "requests": 1,
+ "requests": 0,
  "agents": {
   "researcher": {
-   "state": "failed",
-   "note": "model nvidia/nemotron-3.5-super-vl-120b-a12b returned empty content"
+   "state": "working",
+   "note": "בדיקת חיים למודל"
   },
   "designer": {
    "state": "idle",
