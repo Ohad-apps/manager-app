@@ -48,3 +48,13 @@ max 2 self-QA, no probe scripts, external API failure = fallback+finish.
 ## Keyless APIs, never invent data
 Only verified keyless APIs (FREE_APIS approach). Never invent data
 or endpoints; sample/offline fallback is part of the deliverable.
+
+## Empty content: thinking off, budget floor
+Nemotron reasoning consumed a 5-token life-probe and returned empty
+content (run 52367831876). Builder calls send enable_thinking=false,
+max_tokens floor 256, empty content retries x3 with doubled budget,
+then visible error. No silent model fallback.
+
+## Commit identity must be github-actions[bot]
+manager-bot@users.noreply.github.com maps to a real unrelated user
+(Manager-Bot). Bot commits use 41898282+github-actions[bot]@users.noreply.github.com.
