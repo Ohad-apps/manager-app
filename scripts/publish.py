@@ -85,8 +85,8 @@ def record_failure(project, error):
                 "date": datetime.now(timezone.utc).strftime("%Y-%m-%d")})
         path.write_text(json.dumps(data, ensure_ascii=False, indent=1))
         git("add", "registry/errors.json")
-        git("-c", "user.name=manager-bot",
-            "-c", "user.email=manager-bot@users.noreply.github.com",
+        git("-c", "user.name=github-actions[bot]",
+            "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
             "commit", "-m", f"record publish failure {project} [skip ci]")
         push_rebase()
     except Exception as inner:
@@ -193,8 +193,8 @@ def update_gallery(dest, task):
         entry["desc"] = task
     projects_path.write_text(json.dumps(projects, ensure_ascii=False, indent=1))
     git("add", "projects.json")
-    git("-c", "user.name=manager-bot",
-        "-c", "user.email=manager-bot@users.noreply.github.com",
+    git("-c", "user.name=github-actions[bot]",
+        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
         "commit", "-m", f"gallery: {dest['repo']} from issue #{ISSUE} [skip ci]")
     push_rebase()
     dispatch_pages()
