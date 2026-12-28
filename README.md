@@ -37,6 +37,30 @@ Failures are visible: status, error registry entry, and an issue comment.
 No silent fallback to another model, and no silent repo rename. A skipped check is
 reported as skipped, never as passed.
 
+## Pipeline patterns (proven in Appcreator / AI City / chat3d)
+
+- Canonical spec JSON between agents, validated at each handoff gate;
+  no free-text telephone game.
+- Identity QA (requested name/core feature present), pinned existing-repo
+  upgrades with smallest diff, never replace the product.
+- Truncated HTML continues from the cut point (bounded), never restarts.
+- Streaming reasoning to the log counts as input/alive; 120s silence
+  watchdog; no hard total time cap; max 2 repair rounds, max 2 self-QA,
+  no probe scripts.
+- Model life-probe before build; 429/503 visible backoff respecting
+  Retry-After; 40 RPM pacing; model requests counted in status.
+- Advisory critic never vetoes; critic 503 = skipped, never passed;
+  existing-repo upgrade with skipped critic holds publish for review.
+  A bot comment template is not proof the critic ran.
+- GITHUB_TOKEN pushes don't trigger workflows: Pages deploy is dispatched
+  explicitly; PAT pushes do trigger, so bot commits carry `[skip ci]`.
+  Status is read from raw `main`. Fetch/rebase retry on bot pushes.
+- Builder output whitelisted to app files; platform files protected.
+- Keyless APIs only, never invent data/endpoints; external API failure =
+  sample/offline fallback and finish. Author gate: only `ohadiyy`.
+- Per-agent ✓/✗ with reasons in status and the issue comment; only the
+  actually-working agent shows working.
+
 ## One-time setup: MANAGER_GITHUB_TOKEN
 
 Actions' built-in `GITHUB_TOKEN` cannot create organization repos, so repo
