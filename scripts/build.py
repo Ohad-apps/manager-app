@@ -17,7 +17,8 @@ Proven patterns (Appcreator / AI City / chat3d + research):
 - Builder output whitelisted to app files; platform files protected.
 - Keyless APIs only, never invent data, sample-data fallback + finish.
 """
-import json, os, re, subprocess, sys, time, urllib.error, urllib.request
+import base64, json, os, re, subprocess, sys, threading, time, urllib.error, urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -36,6 +37,7 @@ BODY = os.environ.get("ISSUE_BODY", "")
 EXTRA = os.environ.get("EXTRA_INSTRUCTION", "").strip()
 AGENTS = ["researcher", "designer", "lead", "tester", "critic"]
 REQUESTS = {"count": 0, "last": 0.0}
+_PACE_LOCK = threading.Lock()
 SILENCE_WATCHDOG_S = 120
 
 
@@ -104,15 +106,17 @@ def comment(body):
 
 
 def _pace():
-    """40 RPM free-tier pacing: >=1.6s between model requests."""
-    wait = 1.6 - (time.time() - REQUESTS["last"])
-    if wait > 0:
-        time.sleep(wait)
-    REQUESTS["last"] = time.time()
-    REQUESTS["count"] += 1
+    """40 RPM free-tier pacing: >=1.6s between model requests (thread-safe,
+    researcher+designer run in parallel)."""
+    with _PACE_LOCK:
+        wait = 1.6 - (time.time() - REQUESTS["last"])
+        if wait > 0:
+            time.sleep(wait)
+        REQUESTS["last"] = time.time()
+        REQUESTS["count"] += 1
 
 
-def call_model(system, user, max_tokens=800, images=None):
+def call_model(system, user, max_tokens=800, images=None, max_http_retries=6):
     """Streaming call, thinking OFF (reasoning ate tiny budgets and returned
     empty content, run 52367831876). Empty content retries with a larger
     budget + direct-answer instruction; then a visible error. No fallback
@@ -125,7 +129,7 @@ def call_model(system, user, max_tokens=800, images=None):
     budget = max(int(max_tokens), 256)
     last_err = None
     empty_tries = 0
-    for attempt in range(6):
+    for attempt in range(max_http_retries):
         payload = {"model": MODEL, "temperature": 0.4, "max_tokens": budget,
                    "stream": True,
                    "chat_template_kwargs": {"enable_thinking": False},
@@ -187,7 +191,7 @@ def call_model(system, user, max_tokens=800, images=None):
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", "replace")[:300]
             last_err = RuntimeError(f"NVIDIA HTTP {e.code}: {body}")
-            if e.code in (429, 503) and attempt < 5:
+            if e.code in (429, 503) and attempt < max_http_retries - 1:
                 wait = int(e.headers.get("Retry-After") or (5 * (attempt + 1) ** 2))
                 print(f"NVIDIA {e.code}, backoff {wait}s (attempt {attempt+1}/6, "
                       f"requests so far {REQUESTS['count']})", flush=True)
@@ -301,6 +305,90 @@ def qa_gate(html, spec):
     return problems
 
 
+
+VISUAL_MIN_SCORE = 6
+
+
+def screenshot_html(html, out_dir):
+    """Render generated HTML headless at iPhone + desktop, screenshot both.
+    Returns (paths, console_errors). Screenshots land in build-output so the
+    workflow uploads them as artifacts."""
+    from playwright.sync_api import sync_playwright
+    out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
+    errors, paths = [], []
+    exe = os.environ.get("CHROMIUM_PATH") or None
+    with sync_playwright() as pw:
+        browser = pw.chromium.launch(executable_path=exe)
+        for name, vp in (("iphone", {"width": 390, "height": 844}),
+                         ("desktop", {"width": 1280, "height": 800})):
+            page = browser.new_page(viewport=vp)
+            page.on("console", lambda m: errors.append(m.text[:200])
+                    if m.type == "error" else None)
+            page.on("pageerror", lambda e: errors.append(str(e)[:200]))
+            page.set_content(html, wait_until="load", timeout=30000)
+            page.wait_for_timeout(1800)  # let animation/canvas draw
+            shot = out_dir / f"{name}.png"
+            page.screenshot(path=str(shot))
+            paths.append(shot)
+            page.close()
+        browser.close()
+    return paths, errors
+
+
+def visual_judge(spec, design, shot_paths, console_errors, mockup_path=None):
+    """Vision judge + critic in ONE request: compares result screenshots
+    against the designer mockup screenshot, judges polish and spec match.
+    Raises on vision failure; caller marks SKIPPED, never passed."""
+    def data_uri(path):
+        return ("data:image/png;base64," +
+                base64.b64encode(Path(path).read_bytes()).decode())
+    images = [data_uri(p) for p in shot_paths]
+    mockup_note = ""
+    if mockup_path and Path(mockup_path).exists():
+        images.append(data_uri(mockup_path))
+        mockup_note = ("The LAST image is the designer mockup (target look). "
+                       "Compare the result against it: layout, colors, "
+                       "hierarchy. Big divergence = defect.\n")
+    prompt = (
+        "Screenshots of a generated web app: first iPhone 390x844, "
+        "second desktop 1280x800. Judge ONLY what you see.\n" + mockup_note +
+        f"Spec: {json.dumps(spec, ensure_ascii=False)[:1500]}\n"
+        f"Design intent: {json.dumps(design, ensure_ascii=False)[:800]}\n"
+        f"Browser console errors: {console_errors[:5]}\n"
+        "Check: layout broken, overlapping elements, clipped/cut text, "
+        "unreadable text, empty/blank canvas or main area, controls too "
+        "small or unusable, matches spec, overall polish.\n"
+        'Output ONLY JSON: {"score": 0-10, "defects": ["concrete defect '
+        'the builder can fix, most important first", ...], '
+        '"critique": "biggest weakness in one sentence"}. '
+        "Score 10 = polished product, 6 = usable but rough, "
+        "below 6 = broken/ugly, must repair. "
+        "Empty defects list only if it truly looks good.")
+    text = call_model("You are the visual QA tester and critic. You look "
+                      "at real screenshots and judge the rendered result, "
+                      "not code. You advise and gate on looks/spec match.",
+                      prompt, 700, images=images, max_http_retries=2)
+    m = re.search(r"\{.*\}", text or "", re.S)
+    if not m:
+        raise RuntimeError("visual judge returned no JSON: " + (text or "")[:200])
+    verdict = json.loads(m.group(0))
+    score = float(verdict.get("score", 0))
+    defects = [str(d)[:200] for d in verdict.get("defects") or []]
+    verdict = {"score": score, "defects": defects,
+               "critique": str(verdict.get("critique", ""))[:300],
+               "console_errors": console_errors[:5],
+               "screenshots": [str(p) for p in shot_paths]}
+    problems = []
+    if score < VISUAL_MIN_SCORE:
+        problems.append(f"visual QA score {score}/10 below {VISUAL_MIN_SCORE}: "
+                        + ("; ".join(defects) or "looks broken/unpolished"))
+    elif defects and any(w in " ".join(defects).lower() for w in
+                         ("overlap", "clipped", "cut off", "blank", "empty",
+                          "unreadable", "broken")):
+        problems.append(f"visual QA critical defects (score {score}/10): "
+                        + "; ".join(defects))
+    return problems, verdict
+
 def fetch_existing_index(repo):
     try:
         req = urllib.request.Request(
@@ -367,37 +455,65 @@ def main():
             comment("אזהרה: חלק מהקבצים המצורפים לא נקראו, ממשיכים עם "
                     "הבקשה עצמה. לא שקט:\n- " + "\n- ".join(attach_warnings))
 
-        mark("researcher", "working", "מפרט")
-        spec = json_stage(
-            "You are the researcher. Output ONLY a JSON object: "
-            '{"name": str, "goal": str, "core_feature": str, '
-            '"screens": [str], "features": [str], "data": str, '
-            '"language": "he"|"en"}. No code, no prose.',
-            f"Request title: {TITLE}\nDestination: {describe(dest)}\n"
-            f"Existing app: {existing_note}\n\n{BODY[:6000]}"
-            + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else "")
-            + (f"\n\nAttachment summary:\n{attach_summary[:4000]}"
-               if attach_summary else ""),
-            ["name", "goal", "core_feature", "features"], "spec")
+        # Researcher (spec) and designer (static mockup) in PARALLEL:
+        # designer works from the request itself, no need to wait for spec.
+        mark("researcher", "working", "מפרט (במקביל למעצב)")
+        mark("designer", "working", "מוקאפ (במקביל לחוקר)")
+        def do_research():
+            return json_stage(
+                "You are the researcher. Output ONLY a JSON object: "
+                '{"name": str, "goal": str, "core_feature": str, '
+                '"screens": [str], "features": [str], "data": str, '
+                '"language": "he"|"en"}. No code, no prose.',
+                f"Request title: {TITLE}\nDestination: {describe(dest)}\n"
+                f"Existing app: {existing_note}\n\n{BODY[:6000]}"
+                + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else "")
+                + (f"\n\nAttachment summary:\n{attach_summary[:4000]}"
+                   if attach_summary else ""),
+                ["name", "goal", "core_feature", "features"], "spec")
+        def do_design():
+            return call_model(
+                "You are the designer. Output ONLY a static HTML/CSS mockup: "
+                "layout, colors, typography, realistic sample content, "
+                "mobile-first, Hebrew RTL if the request is Hebrew. "
+                "NO JavaScript logic, no interactivity. Restrained colors, "
+                "no gradients/glow, no generic AI-slop cards. This mockup "
+                "is the visual target the builder must match.",
+                f"Request title: {TITLE}\n\n{BODY[:4000]}"
+                + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""),
+                4000)
+        with ThreadPoolExecutor(max_workers=2) as ex:
+            f_spec, f_mock = ex.submit(do_research), ex.submit(do_design)
+            spec = f_spec.result()
+            mockup_html = extract_html(f_mock.result())
         mark("researcher", "done", "מפרט מוכן")
-
-        mark("designer", "working", "עיצוב")
-        design = json_stage(
-            "You are the designer. Output ONLY JSON: "
-            '{"layout": str, "colors": [str], "typography": str, "notes": str}. '
-            "Restrained colors, no gradients/glow, mobile-first.",
-            f"Spec JSON:\n{json.dumps(spec, ensure_ascii=False)[:3000]}"
-            + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else ""),
-            ["layout", "colors"], "design", 600)
-        mark("designer", "done", "כיוון עיצובי מוכן")
+        design = {"mockup": "static HTML/CSS mockup screenshot is the target"}
+        mockup_shot = None
+        if mockup_html and is_complete_html(mockup_html):
+            try:
+                shots, _ = screenshot_html(
+                    mockup_html, ROOT / "build-output" / "screenshots")
+                mockup_shot = shots[0].rename(
+                    shots[0].with_name("mockup-iphone.png"))
+                shots[1].rename(shots[1].with_name("mockup-desktop.png"))
+                mark("designer", "done", "מוקאפ מוכן ומצולם")
+            except Exception as e:
+                print("mockup screenshot failed (builder gets HTML only):", e)
+                mark("designer", "done", "מוקאפ מוכן (צילום נכשל)")
+        else:
+            mockup_html = ""
+            mark("designer", "failed", "מוקאפ לא תקין, הבונה בלי מוקאפ")
 
         mark("lead", "working", "בונה")
         html, problems = "", ["not built yet"]
+        visual_verdict, visual_skipped, visual_repairs = {}, False, 0
         for attempt in range(3):  # initial + max 2 bounded repairs
             prompt = (
                 "Build a complete single-file web app.\n\n"
                 f"Canonical spec JSON:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
-                f"Design JSON:\n{json.dumps(design, ensure_ascii=False)}\n\n"
+                f"Design: match the attached designer mockup screenshot "
+                f"(layout/colors/typography) as closely as possible.\n"
+                + (f"Mockup HTML:\n{mockup_html[:6000]}\n\n" if mockup_html else "\n")
                 + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
                 + f"Lessons:\n{lessons()}\n\n"
                 "Rules: one self-contained HTML file, inline CSS/JS, mobile-first, "
@@ -413,13 +529,58 @@ def main():
                            "the request, never replace it with an unrelated "
                            f"app. Current index.html:\n{existing_html[:9000]}")
             if problems and attempt:
-                prompt += (f"\n\nFix these QA problems: {problems}\n"
+                prompt += ("\n\nREPAIR ROUND: one prioritized focused fix. "
+                           "Fix the FIRST/most important problem below, keep "
+                           "everything else working, do not redesign. "
+                           f"Problems in priority order: {problems}\n"
                            f"Previous HTML:\n{html[:9000]}")
+            mockup_img = None
+            if mockup_shot and Path(mockup_shot).exists():
+                mockup_img = ["data:image/png;base64," + base64.b64encode(
+                    Path(mockup_shot).read_bytes()).decode()]
             html = continue_html(extract_html(call_model(
                 "You are the lead builder. You write the whole core yourself.",
-                prompt, 6000)))
-            mark("tester", "working", f"בדיקה {attempt + 1}")
-            problems = qa_gate(html, spec)
+                prompt, 6000, images=mockup_img)))
+            mark("tester", "working", f"בדיקה {attempt + 1} מכנית + ויזואלית")
+            # Mechanical QA and screenshot capture in parallel.
+            with ThreadPoolExecutor(max_workers=2) as ex:
+                f_mech = ex.submit(qa_gate, html, spec)
+                f_shots = ex.submit(
+                    screenshot_html, html,
+                    ROOT / "build-output" / "screenshots")
+                problems = f_mech.result()
+                try:
+                    shot_paths, console_errors = f_shots.result()
+                except Exception as e:
+                    shot_paths, console_errors = [], [f"screenshot failed: {e}"]
+                    print("screenshot capture failed:", e)
+            if not problems and shot_paths:
+                mark("tester", "working", "בדיקה ויזואלית: שופט צילומי מסך")
+                mark("critic", "working", "מבקר בתוך השופט הוויזואלי")
+                try:
+                    problems, visual_verdict = visual_judge(
+                        spec, design, shot_paths, console_errors, mockup_shot)
+                    visual_skipped = False
+                    print("VISUAL QA:", json.dumps(visual_verdict,
+                                                   ensure_ascii=False)[:500])
+                    if problems:
+                        visual_repairs += 1
+                except Exception as e:
+                    # Vision 503 after one retry: SKIPPED, visible, never
+                    # claimed passed. Mechanical result stands.
+                    visual_skipped = True
+                    visual_verdict = {"skipped": str(e)[:200]}
+                    problems = []
+                    mark("tester", "working",
+                         "ויזואלי דולג (מודל ראייה לא זמין), לא עבר")
+                    record_error(f"manager-app/{slug}", "visual-qa",
+                                 f"visual QA skipped: {e}"[:200],
+                                 "vision model 503/unavailable after retry",
+                                 "reported skipped in status/meta, not passed",
+                                 "visual-skipped flag; screenshots in artifacts")
+            elif not problems and not shot_paths:
+                visual_skipped = True
+                visual_verdict = {"skipped": "screenshot capture failed"}
             if not problems:
                 break
             mark("tester", "failed", "; ".join(problems)[:80])
@@ -432,25 +593,21 @@ def main():
                          "identity + mechanical QA gate before publish")
             raise RuntimeError("QA gate failed after repairs: " + "; ".join(problems))
         mark("lead", "done", "בנוי")
-        mark("tester", "done", "בדיקות עברו")
+        mark("tester", "done",
+             "מכני עבר, ויזואלי דולג (לא עבר)" if visual_skipped else
+             f"מכני + ויזואלי עברו (ציון {visual_verdict.get('score', '?')}/10)")
 
-        mark("critic", "working", "מבקר")
-        critic_skipped = False
-        try:
-            critique = call_model(
-                "You are the advisory critic. 5 short bullets: matches spec? "
-                "biggest weakness? You advise only, you do not veto. No code.",
-                f"Spec JSON:\n{json.dumps(spec, ensure_ascii=False)[:2000]}\n\n"
-                f"HTML head:\n{html[:4000]}", 400)
-            mark("critic", "done", "ביקורת מוכנה")
-        except Exception as e:
-            critic_skipped = True
-            critique = f"SKIPPED (critic unavailable: {e}). Not a pass."
-            mark("critic", "failed", "דולג: " + str(e)[:60])
-            record_error(f"manager-app/{slug}", "critic",
-                         f"critic skipped: {e}"[:200], "model 503/unavailable",
-                         "reported as skipped, never passed",
-                         "critic-skipped flag; existing-repo upgrade held")
+        # Critic merged into the visual judge (one request, not two).
+        critic_skipped = visual_skipped
+        if visual_skipped:
+            critique = ("SKIPPED (visual judge/critic unavailable). "
+                        "Not a pass.")
+            mark("critic", "failed", "דולג עם השופט הוויזואלי")
+        else:
+            critique = (f"Visual score {visual_verdict.get('score')}/10. "
+                        + visual_verdict.get("critique", "")
+                        + " Defects: " + "; ".join(visual_verdict.get("defects", [])))
+            mark("critic", "done", "ביקורת מהשופט הוויזואלי")
 
         out = ROOT / "build-output"
         out.mkdir(exist_ok=True)
@@ -459,6 +616,8 @@ def main():
         (out / "meta.json").write_text(json.dumps(
             {"slug": slug, "task": task, "destination": dest,
              "existing_app": bool(existing_html), "critic_skipped": critic_skipped,
+             "visual_qa": visual_verdict, "visual_skipped": visual_skipped,
+             "visual_repairs": visual_repairs,
              "agent_results": results, "requests": REQUESTS["count"],
              "spec": json.dumps(spec, ensure_ascii=False, indent=1),
              "design": json.dumps(design, ensure_ascii=False, indent=1),
