@@ -1,22 +1,33 @@
 #!/usr/bin/env python3
-"""Publish job: the ONLY place MANAGER_GITHUB_TOKEN exists.
+"""Preflight + publish jobs: the ONLY place MANAGER_GITHUB_TOKEN exists.
 
 No model calls here. Model-generated code is pushed as text, never executed.
-Creates Ohad-apps/<slug> (suffix on collision), pushes the app, enables
-Pages, updates the gallery index in manager-app, comments on the issue.
+Destination (from the issue's manager-destination block):
+  new      -> create exactly Ohad-apps/<repo> (name Ohad picked) + Pages.
+              Taken name = visible failure, never a silent suffix rename.
+  existing -> agents work on Ohad-apps/<repo> at its root; update/repair
+              in place if index.html already exists; enable Pages if needed.
+Preflight validates destination + token BEFORE any model quota is spent.
 """
 import base64, json, os, subprocess, sys, urllib.error, urllib.request
+from datetime import datetime, timezone
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from destination import parse_destination, describe, site_url
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKEN = os.environ.get("MANAGER_GITHUB_TOKEN", "")
 GH_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 REPO = os.environ.get("GITHUB_REPOSITORY", "Ohad-apps/manager-app")
 ISSUE = os.environ.get("ISSUE_NUMBER", "")
+TITLE = os.environ.get("ISSUE_TITLE", "")
+BODY = os.environ.get("ISSUE_BODY", "")
 
 SETUP_MSG = (
-    "חסר סיקרט MANAGER_GITHUB_TOKEN, אז אי אפשר ליצור ריפו חדש לאפליקציה. "
-    "הבנייה עצרה לפני שבוזבזה מכסת מודל, בלי fallback שקט לתיקייה.\n\n"
+    "חסר סיקרט MANAGER_GITHUB_TOKEN, אז הצוות לא יכול ליצור ריפו חדש "
+    "או לעבוד על ריפו קיים. הבנייה עצרה לפני שבוזבזה מכסת מודל, "
+    "בלי fallback שקט.\n\n"
     "הקמה חד־פעמית:\n"
     "1. צור טוקן: https://github.com/settings/personal-access-tokens/new "
     "(fine-grained, resource owner: Ohad-apps, כל הריפואים כולל עתידיים, "
@@ -38,7 +49,10 @@ def api(method, path, body=None, token=None):
         with urllib.request.urlopen(req, timeout=60) as r:
             return r.status, json.loads(r.read() or b"{}")
     except urllib.error.HTTPError as e:
-        return e.code, json.loads(e.read() or b"{}")
+        try:
+            return e.code, json.loads(e.read() or b"{}")
+        except Exception:
+            return e.code, {}
 
 
 def comment(body):
@@ -52,72 +66,193 @@ def git(*args):
     return subprocess.run(["git", *args], cwd=ROOT, capture_output=True, text=True)
 
 
-def main():
-    if "--preflight" in sys.argv:
-        if TOKEN:
-            print("MANAGER_GITHUB_TOKEN present (value never printed)")
-            return 0
+def record_failure(project, error):
+    """Error registry + status, committed. Visible, counted, never silent."""
+    try:
+        path = ROOT / "registry" / "errors.json"
+        data = json.loads(path.read_text())
+        for e in data["errors"]:
+            if e["error"] == error:
+                e["count"] += 1
+                break
+        else:
+            data["errors"].append({
+                "id": f"E-{len(data['errors']) + 1:03d}", "project": project,
+                "category": "publish", "error": error,
+                "cause": "see issue log", "fix": "visible stop, no silent rename/fallback",
+                "check": "preflight destination check before model quota",
+                "count": 1,
+                "date": datetime.now(timezone.utc).strftime("%Y-%m-%d")})
+        path.write_text(json.dumps(data, ensure_ascii=False, indent=1))
+        git("add", "registry/errors.json")
+        git("-c", "user.name=manager-bot",
+            "-c", "user.email=manager-bot@users.noreply.github.com",
+            "commit", "-m", f"record publish failure {project}")
+        push = git("push")
+        if push.returncode != 0:
+            print("registry push failed:", push.stderr[-400:])
+    except Exception as inner:
+        print("failure recording also failed:", inner)
+
+
+def repo_exists(name):
+    status, data = api("GET", f"/repos/Ohad-apps/{name}")
+    return status, data
+
+
+def preflight():
+    if not TOKEN:
         comment(SETUP_MSG)
         print("FAILED: MANAGER_GITHUB_TOKEN missing")
         return 1
+    print("MANAGER_GITHUB_TOKEN present (value never printed)")
+    try:
+        dest = parse_destination(BODY, TITLE)
+    except ValueError as e:
+        comment(f"היעד בבקשה לא תקין, הבנייה עצרה לפני בזבוז מכסה: `{e}`\n"
+                "שלח בקשה חדשה מהמנהל עם ריפו חדש בשם תקין או ריפו קיים.")
+        print("FAILED destination:", e)
+        return 1
+    status, _ = repo_exists(dest["repo"])
+    if status not in (200, 404):
+        comment(f"בדיקת היעד נכשלה (GitHub HTTP {status}), כנראה טוקן "
+                "לא תקין או חסרות הרשאות. הבנייה עצרה לפני בזבוז מכסה.")
+        print("FAILED: destination check HTTP", status)
+        return 1
+    if dest["mode"] == "new" and dest["explicit"] and status == 200:
+        comment(f"השם **{dest['repo']}** תפוס כבר (Ohad-apps/{dest['repo']} קיים). "
+                "הבנייה עצרה לפני בזבוז מכסה ולא שיניתי שם בשקט.\n\n"
+                "בחר שם אחר לריפו החדש, או שלח שוב עם ״ריפו קיים״ "
+                "כדי שהצוות יעבוד על הריפו הזה.")
+        print("FAILED: repo name taken:", dest["repo"])
+        return 1
+    if dest["mode"] == "existing" and status != 200:
+        comment(f"הריפו הקיים שבחרת, Ohad-apps/{dest['repo']}, לא נמצא "
+                f"(HTTP {status}). הבנייה עצרה לפני בזבוז מכסה.\n\n"
+                "בדוק את השם, או שלח שוב עם ״ריפו חדש״.")
+        print("FAILED: existing repo not found:", dest["repo"], status)
+        return 1
+    print("destination OK:", describe(dest))
+    return 0
 
-    meta = json.loads((ROOT / "build-output" / "meta.json").read_text())
-    html = (ROOT / "build-output" / "index.html").read_text()
-    slug, task = meta["slug"], meta["task"]
-    name = None
-    for attempt in range(1, 8):
-        candidate = slug if attempt == 1 else f"{slug}-{attempt}"
-        status, data = api("POST", "/orgs/Ohad-apps/repos", {
-            "name": candidate, "private": False, "auto_init": True,
-            "description": task[:120], "has_issues": True})
-        if status == 201:
-            name = candidate
-            break
-        if status == 422 and "already exists" in json.dumps(data):
-            continue
-        raise RuntimeError(f"repo creation HTTP {status}: {str(data)[:300]}")
-    if not name:
-        raise RuntimeError("repo name collision unresolved")
 
-    files = {
-        "index.html": html,
-        "SPEC.md": f"# {task}\n\n## Spec\n{meta['spec']}\n\n## Design\n{meta['design']}\n\n## Critique\n{meta['critique']}\n",
-        "README.md": f"# {task}\n\nGenerated by Ohad's manager-app factory.\n"
-                     f"Live: https://ohad-apps.github.io/{name}/\nMIT license.\n",
-        "LICENSE": "MIT License\n\nCopyright (c) 2026 Ohad\n"}
-    for path, content in files.items():
-        status, data = api("PUT", f"/repos/Ohad-apps/{name}/contents/{path}", {
-            "message": f"generated app from manager issue #{ISSUE}",
-            "content": base64.b64encode(content.encode()).decode()})
-        if status not in (200, 201):
-            raise RuntimeError(f"push {path} HTTP {status}: {str(data)[:200]}")
+def put_file(repo, branch, path, content, message):
+    status, existing = api("GET", f"/repos/Ohad-apps/{repo}/contents/{path}?ref={branch}")
+    body = {"message": message, "branch": branch,
+            "content": base64.b64encode(content.encode()).decode()}
+    if status == 200 and isinstance(existing, dict) and existing.get("sha"):
+        body["sha"] = existing["sha"]
+    status, data = api("PUT", f"/repos/Ohad-apps/{repo}/contents/{path}", body)
+    if status not in (200, 201):
+        raise RuntimeError(f"push {path} to {repo} HTTP {status}: {str(data)[:200]}")
+    return status
 
-    status, data = api("POST", f"/repos/Ohad-apps/{name}/pages",
-                       {"source": {"branch": "main", "path": "/"}})
-    if status not in (201, 409):
-        raise RuntimeError(f"Pages enable HTTP {status}: {str(data)[:200]}")
 
+def ensure_pages(repo, branch):
+    status, _ = api("GET", f"/repos/Ohad-apps/{repo}/pages")
+    if status == 200:
+        return "Pages already enabled"
+    status, data = api("POST", f"/repos/Ohad-apps/{repo}/pages",
+                       {"source": {"branch": branch, "path": "/"}})
+    if status in (201, 409):
+        return "Pages enabled"
+    raise RuntimeError(f"Pages enable HTTP {status}: {str(data)[:200]}")
+
+
+def update_gallery(dest, task):
     projects_path = ROOT / "projects.json"
     projects = json.loads(projects_path.read_text())
-    if not any(p.get("repo") == name for p in projects["projects"]):
+    site = site_url(dest)
+    entry = next((p for p in projects["projects"]
+                  if p.get("repo") == dest["repo"]), None)
+    if entry is None:
         projects["projects"].insert(1, {
-            "name": name, "he": task[:40], "desc": task, "type": "site",
-            "repo": name, "site": f"https://ohad-apps.github.io/{name}/"})
-        projects_path.write_text(json.dumps(projects, ensure_ascii=False, indent=1))
+            "name": dest["repo"], "he": task[:40], "desc": task,
+            "type": "site", "repo": dest["repo"], "site": site})
+    else:
+        entry["site"] = site
+        entry["desc"] = task
+    projects_path.write_text(json.dumps(projects, ensure_ascii=False, indent=1))
     git("add", "projects.json")
     git("-c", "user.name=manager-bot",
         "-c", "user.email=manager-bot@users.noreply.github.com",
-        "commit", "-m", f"gallery: add {name} from issue #{ISSUE}")
+        "commit", "-m", f"gallery: {dest['repo']} from issue #{ISSUE}")
     push = git("push")
     if push.returncode != 0:
         print("gallery push failed:", push.stderr[-400:])
 
-    comment(f"הצוות סיים.\n\n- אתר חי: https://ohad-apps.github.io/{name}/\n"
-            f"- ריפו חדש: https://github.com/Ohad-apps/{name}\n"
+
+def main():
+    if "--preflight" in sys.argv:
+        return preflight()
+
+    meta = json.loads((ROOT / "build-output" / "meta.json").read_text())
+    html = (ROOT / "build-output" / "index.html").read_text()
+    task = meta["task"]
+    dest = meta.get("destination") or parse_destination(BODY, TITLE)
+    name = dest["repo"]
+    spec_md = (f"# {task}\n\n## Spec\n{meta['spec']}\n\n## Design\n"
+               f"{meta['design']}\n\n## Critique\n{meta['critique']}\n")
+    msg = f"generated app from manager issue #{ISSUE}"
+
+    if dest["mode"] == "new":
+        # Legacy auto-named issues may suffix; an explicit name Ohad picked
+        # is created exactly or fails visibly. Never a silent rename.
+        attempts = [name] if dest.get("explicit") else \
+            [name] + [f"{name}-{i}" for i in range(2, 8)]
+        created = None
+        for candidate in attempts:
+            status, data = api("POST", "/orgs/Ohad-apps/repos", {
+                "name": candidate, "private": False, "auto_init": True,
+                "description": task[:120], "has_issues": True})
+            if status == 201:
+                created = candidate
+                break
+            if status == 422 and "already exists" in json.dumps(data):
+                if dest.get("explicit"):
+                    raise RuntimeError(
+                        f"repo name taken: Ohad-apps/{name} already exists. "
+                        "Pick another name, or resend with existing-repo "
+                        "destination to work on it. No silent rename.")
+                continue
+            raise RuntimeError(f"repo creation HTTP {status}: {str(data)[:300]}")
+        if not created:
+            raise RuntimeError("repo name collision unresolved")
+        name = created
+        dest = {**dest, "repo": name}
+        branch = "main"
+        put_file(name, branch, "index.html", html, msg)
+        put_file(name, branch, "SPEC.md", spec_md, msg)
+        put_file(name, branch, "README.md",
+                 f"# {task}\n\nGenerated by Ohad's manager-app factory.\n"
+                 f"Live: {site_url(dest)}\nMIT license.\n", msg)
+        put_file(name, branch, "LICENSE",
+                 "MIT License\n\nCopyright (c) 2026 Ohad\n", msg)
+        action_he = "ריפו חדש נוצר"
+    else:
+        status, data = repo_exists(name)
+        if status != 200:
+            raise RuntimeError(f"existing repo Ohad-apps/{name} not found "
+                               f"(HTTP {status}) at publish time")
+        branch = data.get("default_branch", "main")
+        status, _ = api("GET", f"/repos/Ohad-apps/{name}/contents/index.html?ref={branch}")
+        updating = status == 200
+        # Work at repo root. Never overwrite the repo's README/LICENSE.
+        put_file(name, branch, "index.html", html, msg)
+        put_file(name, branch, "MANAGER_SPEC.md", spec_md, msg)
+        action_he = ("האתר הקיים בריפו עודכן (עדכון/תיקון, לא כפילות)"
+                     if updating else "אתר נוסף לריפו הקיים")
+
+    pages_note = ensure_pages(name, branch)
+    update_gallery(dest, task)
+    comment(f"הצוות סיים. {action_he}: **Ohad-apps/{name}**\n\n"
+            f"- אתר חי: {site_url(dest)}\n"
+            f"- ריפו: https://github.com/Ohad-apps/{name}\n"
+            f"- {pages_note}\n"
             f"- ביקורת המבקר:\n{meta['critique']}\n\n"
             "בדיקות מכניות עברו. לא נבדק על מכשיר אמיתי. "
             "האתר יכול לקחת דקה לעלות ב־Pages.")
-    print("PUBLISHED", name)
+    print("PUBLISHED", name, dest["mode"])
     return 0
 
 
@@ -125,6 +260,13 @@ if __name__ == "__main__":
     try:
         sys.exit(main())
     except Exception as e:
-        comment(f"הפרסום נכשל בצורה גלויה: `{e}`")
+        try:
+            dest = parse_destination(BODY, TITLE)
+            project = f"Ohad-apps/{dest['repo']}"
+        except Exception:
+            project = "manager-app"
+        record_failure(project, str(e)[:200])
+        comment(f"הפרסום נכשל בצורה גלויה: `{e}`\n"
+                "השגיאה נרשמה במרשם. אין שינוי שם שקט ואין fallback.")
         print("FAILED:", e)
         sys.exit(1)
