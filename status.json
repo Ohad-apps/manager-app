@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-28 21:28 UTC",
+ "updated": "2026-12-28 21:29 UTC",
  "issue": 1,
  "task": "בנה מעבדת אבולוציה בעברית RTL. מאות יצורים צבעוניים שוחים במסך, כל אחד עם מוח קט",
- "requests": 5,
+ "requests": 7,
  "agents": {
   "researcher": {
    "state": "done",
@@ -17,8 +17,8 @@
    "note": "503 על תמונת מוקאפ, בונה בלי תמונה"
   },
   "tester": {
-   "state": "idle",
-   "note": ""
+   "state": "working",
+   "note": "בדיקה 1 מכנית + ויזואלית"
   },
   "critic": {
    "state": "idle",
