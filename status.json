@@ -17,8 +17,8 @@
    "note": "תיקון 2"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 3"
+   "state": "failed",
+   "note": "placeholder/broken marker: undefined"
   },
   "critic": {
    "state": "idle",
