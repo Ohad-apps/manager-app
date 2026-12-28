@@ -1,7 +1,7 @@
 # Lessons
 
 Each lesson is loaded into the builder context only when relevant to the task.
-Builder context is scoped: spec + relevant lessons + target folder. Never the whole repo.
+Builder context is scoped: spec + relevant lessons + target repo. Never the whole repo.
 
 ## Identity check
 - QA must verify the built thing is the ordered thing (title, core features), not only that a page loads. Warzone's map was replaced by a tasks app and QA passed it.
@@ -21,5 +21,30 @@ Builder context is scoped: spec + relevant lessons + target folder. Never the wh
 ## One lead writer
 - One lead builder writes the core. Helpers research, design, test and critique in parallel. Parallel writing only for disjoint files on large projects.
 
-## Repo threshold
-- Small generated sites live in isolated `apps/<slug>/` folders here. Complex/large projects (CAD-scale, APK, Godot/Unity) get their own repo; the gallery indexes both.
+## Repo destination
+- Every app lives in its own repo: new repo with the name Ohad picks, or an existing repo he points the team at. No folders. Platform repo holds only manager/gallery/registry/pipeline.
+
+## Bot commits do not trigger workflows
+GITHUB_TOKEN pushes never trigger other workflows; PAT pushes do.
+Bot commits carry [skip ci] as loop guard, Pages deploy is dispatched
+explicitly, and status is read from raw main. Fetch/rebase before push.
+
+## Canonical spec JSON, identity QA, pinned upgrades
+Agents hand off a validated spec JSON, not free-text telephone.
+QA checks the app contains the requested name/core feature.
+Existing-repo upgrades pin identity, smallest diff, existing file
+given to the builder, never replace the product.
+
+## Critic skipped is not passed
+Advisory critic never vetoes. A 503-skipped critic is reported as
+skipped; on an existing-repo upgrade publish holds for review.
+A bot comment template is not proof the critic ran.
+
+## Streaming, silence watchdog, no total cap
+Reasoning streams to the log and counts as input (alive). 120s of
+silence is dead; total time is not capped. Anti-loop: max 2 repairs,
+max 2 self-QA, no probe scripts, external API failure = fallback+finish.
+
+## Keyless APIs, never invent data
+Only verified keyless APIs (FREE_APIS approach). Never invent data
+or endpoints; sample/offline fallback is part of the deliverable.
