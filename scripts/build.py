@@ -22,7 +22,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from destination import parse_destination, describe
+from destination import parse_destination, describe, resolve_effective
 import attachments as att
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -307,7 +307,7 @@ def lessons():
 
 
 def main():
-    dest = parse_destination(BODY, TITLE)
+    dest = resolve_effective(parse_destination(BODY, TITLE))
     slug = dest["repo"]
     task = re.sub(r"^\[manager\]\s*", "", TITLE)[:80]
     states, results = {}, {}
