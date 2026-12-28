@@ -120,6 +120,17 @@
    "fix": "Commit identity changed to github-actions[bot] everywhere",
    "project": "manager-app",
    "id": "E-011"
+  },
+  {
+   "category": "qa-false-pass",
+   "cause": "Mechanical QA never cross-checked JS getElementById refs against HTML ids",
+   "check": "qa_gate fails when JS references missing element ids",
+   "count": 1,
+   "date": "2026-12-28",
+   "error": "evolution-lab rerun published with JS referencing 10 nonexistent ids (resetBtn vs btnReset); runtime crash, QA+critic passed",
+   "fix": "Missing-id check added to qa_gate; rerun",
+   "id": "E-012",
+   "project": "manager-app / evolution-lab"
   }
  ]
 }
