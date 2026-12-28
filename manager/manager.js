@@ -37,15 +37,6 @@ async function loadStatus(){
 }
 loadStatus();setInterval(loadStatus,30000);
 
-let attachedText="",attachedNames=[];
-$("files").addEventListener("change",async e=>{
-  attachedText="";attachedNames=[];
-  for(const f of e.target.files){
-    attachedNames.push(f.name);
-    if(/\.(txt|md)$/i.test(f.name)){attachedText+="\n\n--- "+f.name+" ---\n"+(await f.text()).slice(0,8000);}
-  }
-  $("filenames").textContent=attachedNames.length?"מצורף: "+attachedNames.join(", "):"";
-});
 
 function feed(who,text,err){
   const d=document.createElement("div");d.className="msg"+(err?" err":"");
@@ -128,8 +119,7 @@ $("submit").addEventListener("click",()=>{
     :"Destination: EXISTING repo Ohad-apps/"+dest.repo+" (focus on this repo, work at its root; update/repair if it already has an app)";
   const destBlock="<!-- manager-destination\n"+JSON.stringify({mode:dest.mode,repo:dest.repo})+"\n-->";
   const body=["Type: "+$("type").value,destHuman,destBlock,"","## Request",prompt,
-    attachedNames.length?"\n## Files Ohad will attach in this issue (PDF/images: attach here in GitHub so the team can read them; text files inlined below)\n"+attachedNames.map(n=>"- "+n).join("\n"):"",
-    attachedText].join("\n");
+    "\n## Attachments\nAttach PDF/images/text files HERE in this GitHub issue (drag or paste into the text box). The team downloads and reads them (vision intake)."].join("\n");
   const url="https://github.com/Ohad-apps/manager-app/issues/new?title="+encodeURIComponent(title)+"&body="+encodeURIComponent(body);
   feed("בונה ראשי","פותח Issue מוכן. שלח אותו מהחשבון שלך והצוות מתחיל.");
   window.open(url,"_blank");
