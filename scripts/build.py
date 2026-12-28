@@ -268,6 +268,13 @@ def qa_gate(html, spec):
         problems.append("no interactive element found")
     if low.count("<script") != low.count("</script>"):
         problems.append("unbalanced <script> tags")
+    # Runtime crash class: JS referencing element ids that do not exist
+    # (evolution-lab 2026-12-28: resetBtn vs btnReset, QA passed, app dead).
+    ids = set(re.findall(r'id=["\']([^"\']+)["\']', html))
+    refs = set(re.findall(r"getElementById\(['\"]([^'\"]+)['\"]\)", html))
+    missing = sorted(refs - ids)
+    if missing:
+        problems.append(f"JS references missing element ids: {missing}")
     # Identity: requested name or core feature must be present.
     name = str(spec.get("name", "")).strip()
     core = str(spec.get("core_feature", "")).strip()
