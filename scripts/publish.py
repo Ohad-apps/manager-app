@@ -98,7 +98,7 @@ def push_rebase():
     for _ in range(3):
         if git("push").returncode == 0:
             return True
-        git("fetch", "origin", "main")
+        git("fetch", "--unshallow", "origin", "main") if git("rev-parse", "--is-shallow-repository").stdout.strip()=="true" else git("fetch", "origin", "main")
         git("rebase", "origin/main")
     print("push failed after rebase retries")
     return False
