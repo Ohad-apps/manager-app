@@ -212,8 +212,10 @@ def main():
                            f"{sorted(present - allowed)}")
     meta = json.loads((ROOT / "build-output" / "meta.json").read_text())
     dest0 = meta.get("destination") or {}
-    if dest0.get("mode") == "existing" and meta.get("existing_app") \
-            and meta.get("critic_skipped"):
+    gallery = {p.get("repo", "").split("/")[-1] for p in
+               json.loads((ROOT / "projects.json").read_text())["projects"]}
+    if meta.get("critic_skipped") and (meta.get("existing_app")
+            or dest0.get("repo") in gallery):
         raise RuntimeError(
             "critic was SKIPPED on an existing-repo upgrade: publish held "
             "for Ohad's review (mechanical QA alone never overwrites a "
