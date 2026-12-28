@@ -6,8 +6,9 @@
 
 Ohad is the boss. He writes a request in the manager office, submits it as a
 GitHub issue from his own account, and a team of NVIDIA-model agents builds it:
-researcher (spec), designer (visual direction), one lead builder (writes the
-core), tester (mechanical QA), critic (content review). Ohad picks the destination in the
+researcher (spec) and designer (static HTML/CSS mockup) in parallel, one lead
+builder (writes the core, matching the mockup screenshot), tester (mechanical
++ visual QA), critic merged into the visual judge. Ohad picks the destination in the
 manager: a **new repo** with a name he chooses, or an **existing repo** the
 agents focus on and work on at its root. No folder option. The gallery
 indexes everything.
@@ -49,7 +50,11 @@ reported as skipped, never as passed.
   no probe scripts.
 - Model life-probe before build; 429/503 visible backoff respecting
   Retry-After; 40 RPM pacing; model requests counted in status.
-- Advisory critic never vetoes; critic 503 = skipped, never passed;
+- Visual QA: Playwright screenshots (iPhone 390x844 + desktop 1280x800),
+  vision judge compares result vs designer mockup, score <6 or critical
+  defects return one prioritized focused fix to the builder (max 2 repairs,
+  re-screenshot each round). Screenshots saved as workflow artifacts.
+  Vision 503 after one retry = visual QA + critic SKIPPED, never passed;
   existing-repo upgrade with skipped critic holds publish for review.
   A bot comment template is not proof the critic ran.
 - GITHUB_TOKEN pushes don't trigger workflows: Pages deploy is dispatched
