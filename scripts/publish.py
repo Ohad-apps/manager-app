@@ -205,7 +205,7 @@ def main():
         return preflight()
 
     # Platform protection: publish only whitelisted app files.
-    allowed = {"index.html", "meta.json"}
+    allowed = {"index.html", "meta.json", "screenshots"}  # screenshots: artifact only, never published
     present = {f.name for f in (ROOT / "build-output").iterdir()}
     if not present <= allowed:
         raise RuntimeError(f"build-output contains non-whitelisted files: "
