@@ -1,1 +1,92 @@
-{"errors":[{"category":"identity","cause":"QA checked that a page loaded, not that it was the ordered product","check":"Generated app must contain ordered title/features markers","count":1,"date":"2026-12-24","error":"Upgrade replaced the live map with an unrelated tasks app and QA passed it","fix":"Restore/rerun decision left to Ohad; identity check added to lessons","id":"E-001","project":"ai-city / warzone-live-map"},{"category":"concept","cause":"Feature name implemented without its interaction concept","check":"Compare built screen against approved mockup concept","count":1,"date":"2026-12-26","error":"Vibe Sketch shipped as a terminal instead of draw-area plus bubble","fix":"Mockup/concept approval before long builds","id":"E-002","project":"vibechitect"},{"category":"endpoint","cause":"Dead endpoint assumed alive","check":"Life-check endpoint before a build depends on it","count":1,"date":"2026-12-26","error":"FLUX.1-dev returned HTTP 410, endpoint end-of-life","fix":"Visible model switch, copyable prompt, no silent fallback","id":"E-003","project":"vibechitect render"},{"category":"rtl","cause":"RTL paragraph alignment semantics differ (START is right)","check":"Verify direction/alignment in rendered form","count":1,"date":"2026-12-28","error":"Hebrew document alignment flipped / crashed tablet Docs","fix":"Set RTL + right alignment and verify rendered export","id":"E-004","project":"google-docs hebrew"},{"category":"qa","cause":"Skipped check treated as passed check","check":"QA summary lists passed / failed / skipped separately","count":1,"date":"2026-12-21","error":"Critic returned 503 and was skipped, product reported as passed","fix":"Report skipped checks as skipped, never as passed","id":"E-005","project":"shortstudio"}]}
+{
+ "errors": [
+  {
+   "category": "identity",
+   "cause": "QA checked that a page loaded, not that it was the ordered product",
+   "check": "Generated app must contain ordered title/features markers",
+   "count": 1,
+   "date": "2026-12-24",
+   "error": "Upgrade replaced the live map with an unrelated tasks app and QA passed it",
+   "fix": "Restore/rerun decision left to Ohad; identity check added to lessons",
+   "id": "E-001",
+   "project": "ai-city / warzone-live-map"
+  },
+  {
+   "category": "concept",
+   "cause": "Feature name implemented without its interaction concept",
+   "check": "Compare built screen against approved mockup concept",
+   "count": 1,
+   "date": "2026-12-26",
+   "error": "Vibe Sketch shipped as a terminal instead of draw-area plus bubble",
+   "fix": "Mockup/concept approval before long builds",
+   "id": "E-002",
+   "project": "vibechitect"
+  },
+  {
+   "category": "endpoint",
+   "cause": "Dead endpoint assumed alive",
+   "check": "Life-check endpoint before a build depends on it",
+   "count": 1,
+   "date": "2026-12-26",
+   "error": "FLUX.1-dev returned HTTP 410, endpoint end-of-life",
+   "fix": "Visible model switch, copyable prompt, no silent fallback",
+   "id": "E-003",
+   "project": "vibechitect render"
+  },
+  {
+   "category": "rtl",
+   "cause": "RTL paragraph alignment semantics differ (START is right)",
+   "check": "Verify direction/alignment in rendered form",
+   "count": 1,
+   "date": "2026-12-28",
+   "error": "Hebrew document alignment flipped / crashed tablet Docs",
+   "fix": "Set RTL + right alignment and verify rendered export",
+   "id": "E-004",
+   "project": "google-docs hebrew"
+  },
+  {
+   "category": "qa",
+   "cause": "Skipped check treated as passed check",
+   "check": "QA summary lists passed / failed / skipped separately",
+   "count": 1,
+   "date": "2026-12-21",
+   "error": "Critic returned 503 and was skipped, product reported as passed",
+   "fix": "Report skipped checks as skipped, never as passed",
+   "id": "E-005",
+   "project": "shortstudio"
+  },
+  {
+   "id": "E-006",
+   "project": "platform",
+   "category": "pipeline",
+   "error": "bot commit did not deploy Pages (GITHUB_TOKEN events don't trigger workflows)",
+   "cause": "token event suppression",
+   "fix": "explicit workflow_dispatch + [skip ci] loop guard",
+   "check": "pages dispatch after gallery commit; status read from raw",
+   "count": 1,
+   "date": "2026-12-28"
+  },
+  {
+   "id": "E-007",
+   "project": "platform",
+   "category": "identity",
+   "error": "upgrade replaced the app with an unrelated product that passed QA",
+   "cause": "builder rewrote instead of smallest-diff",
+   "fix": "pin identity + existing file to builder",
+   "check": "identity QA: name/core feature must be present",
+   "count": 1,
+   "date": "2026-12-28"
+  },
+  {
+   "id": "E-008",
+   "project": "platform",
+   "category": "critic",
+   "error": "critic 503 skipped but reported as success",
+   "cause": "skipped check treated as passed",
+   "fix": "critic_skipped flag, held publish on upgrade",
+   "check": "skipped != passed in status, meta and issue comment",
+   "count": 1,
+   "date": "2026-12-28"
+  }
+ ]
+}
