@@ -86,9 +86,9 @@ manager links to them and the gallery indexes both kinds.
 
 - Generated output is a single-file web app. APK/Godot/Unity builds are
   roadmap, not v1.
-- Attachments: text files (`.txt`/`.md`) are inlined by the manager UI.
-  PDF/images are attached by Ohad in the GitHub issue step (a prefilled
-  issue URL cannot carry files); the pipeline downloads them, extracts PDF
+- Attachments: no upload in the manager UI. PDF/images/text files are
+  attached by Ohad in the GitHub issue step (a prefilled issue URL cannot
+  carry files); the pipeline downloads them, extracts PDF
   text (pypdf, max 30 pages / 12k chars), downscales images, and the vision
   model summarizes them into the spec. Limits: max 8 files, 15MB each;
   scanned/image-only PDFs yield little text (reported, not hidden).
