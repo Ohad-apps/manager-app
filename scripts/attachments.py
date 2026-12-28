@@ -25,7 +25,7 @@ def parse_attachment_urls(body):
         url = raw.rstrip(".,;")
         low = url.lower()
         is_gh_attach = "github.com/user-attachments/" in low
-        is_file = low.split("?")[0].endswith(IMG_EXT + (".pdf",))
+        is_file = low.split("?")[0].endswith(IMG_EXT + (".pdf", ".txt", ".md"))
         if (is_gh_attach or is_file) and url not in urls:
             urls.append(url)
     return urls[:MAX_FILES]
@@ -47,7 +47,13 @@ def sniff_kind(data, url=""):
         return "pdf"
     if low.endswith(IMG_EXT):
         return "image"
-    return "unknown"
+    if low.endswith((".txt", ".md")):
+        return "text"
+    try:
+        data.decode("utf-8")
+        return "text"
+    except Exception:
+        return "unknown"
 
 
 def download(url):
@@ -118,6 +124,10 @@ def collect(body, log=print):
                         "- probably scanned/image-only, summary will be thin")
                 texts.append(f"[PDF {url}, {pages} pages]\n{text}")
                 log(f"attachment PDF ok: {url} ({pages} pages, {len(text)} chars)")
+            elif kind == "text":
+                text = data.decode("utf-8", "replace")[:MAX_PDF_CHARS]
+                texts.append(f"[text file {url}]\n{text}")
+                log(f"attachment text ok: {url} ({len(text)} chars)")
             elif kind == "image":
                 images.append(image_data_uri(data))
                 log(f"attachment image ok: {url} ({len(data)} bytes)")
