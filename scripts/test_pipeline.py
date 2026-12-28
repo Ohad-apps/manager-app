@@ -1,0 +1,39 @@
+#!/usr/bin/env python3
+"""Dry tests: spec gate, identity QA, truncation stitching. No quota."""
+import os, sys
+from pathlib import Path
+
+os.environ.setdefault("NVIDIA_API_KEY", "test")
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import build
+
+spec = build.parse_json_gate(
+    'prose {"name":"Coffee Timer","goal":"brew","core_feature":"timer",'
+    '"features":["start"]} tail',
+    ["name", "goal", "core_feature", "features"], "spec")
+assert spec["name"] == "Coffee Timer"
+try:
+    build.parse_json_gate('{"name":"x"}', ["name", "goal"], "spec")
+    raise AssertionError("gate should fail")
+except ValueError:
+    pass
+
+good = ("<!doctype html><html><head><title>Coffee Timer</title>"
+        '<meta name="viewport" content="width=device-width"></head>'
+        "<body><h1>Coffee Timer</h1><button>Start timer</button>"
+        "<script>let x=1;</script>" + "x" * 900 + "</body></html>")
+assert build.qa_gate(good, spec) == [], build.qa_gate(good, spec)
+wrong = good.replace("Coffee Timer", "Task List").replace("timer", "tasks")
+assert any("identity" in p for p in build.qa_gate(wrong, spec))
+assert any("placeholder" in p for p in build.qa_gate(good + "lorem ipsum", spec))
+he = {**spec, "language": "he"}
+assert any("rtl" in p for p in build.qa_gate(good, he))
+
+# Truncation: mock continuation, stitch, no restart
+calls = []
+build.call_model = lambda system, user, max_tokens=800, images=None: \
+    calls.append(user) or "</body></html>"
+stitched = build.continue_html(good.replace("</body></html>", ""))
+assert stitched.endswith("</html>") and len(calls) == 1
+assert build.is_complete_html(stitched)
+print("pipeline tests OK")
