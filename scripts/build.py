@@ -1,13 +1,26 @@
 #!/usr/bin/env python3
-"""Manager-app pipeline: one lead builder, helpers around it.
+"""Manager pipeline: one lead builder, helpers around it.
 
-Context rule: the builder sees spec + relevant lessons + target folder only,
-never the whole repo. Failures are visible: status.json + error registry +
-issue comment. No silent fallback: if the chosen model fails, we stop.
+Proven patterns (Appcreator / AI City / chat3d + research):
+- Canonical task object (spec JSON) between agents, validated at each gate.
+- Identity QA: app must contain requested name/core feature; existing-repo
+  upgrade pins identity, smallest-diff, never replaces the product.
+- Truncated HTML: continue from cut point (bounded), never restart.
+- Streaming reasoning to log (counted as input = alive), 120s silence
+  watchdog, NO hard total time cap, bounded repair rounds (max 2).
+- Life-probe before build; 429/503 backoff visible, 40 RPM pacing,
+  requests counted in status. Critic 503 = SKIPPED, never passed;
+  advisory only, never vetoes (publish holds only existing-repo upgrade
+  when critic skipped).
+- Bot commits [skip ci] + fetch/rebase retry (concurrent push safety);
+  Pages deploy dispatched explicitly (GITHUB_TOKEN events don't trigger).
+- Builder output whitelisted to app files; platform files protected.
+- Keyless APIs only, never invent data, sample-data fallback + finish.
 """
-import json, os, re, subprocess, sys, urllib.error, urllib.request
+import json, os, re, subprocess, sys, time, urllib.error, urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from destination import parse_destination, describe
 import attachments as att
@@ -21,12 +34,8 @@ ISSUE = os.environ.get("ISSUE_NUMBER", "")
 TITLE = os.environ.get("ISSUE_TITLE", "")
 BODY = os.environ.get("ISSUE_BODY", "")
 AGENTS = ["researcher", "designer", "lead", "tester", "critic"]
-
-
-def slugify(text):
-    text = re.sub(r"^\[manager\]\s*", "", text.strip().lower())
-    text = re.sub(r"[^a-z0-9]+", "-", text).strip("-")
-    return (text[:48] or "app")
+REQUESTS = {"count": 0, "last": 0.0}
+SILENCE_WATCHDOG_S = 120
 
 
 def now():
@@ -38,19 +47,24 @@ def git(*args):
 
 
 def commit(paths, message):
+    """Bot commit with loop guard + fetch/rebase retry (concurrent pushes)."""
     git("add", *paths)
     if git("diff", "--cached", "--quiet").returncode == 0:
         return
-    git("-c", "user.name=manager-bot", "-c", "user.email=manager-bot@users.noreply.github.com",
-        "commit", "-m", message)
-    r = git("push")
-    if r.returncode != 0:
-        print("push failed:", r.stderr[-500:])
+    git("-c", "user.name=manager-bot",
+        "-c", "user.email=manager-bot@users.noreply.github.com",
+        "commit", "-m", message + " [skip ci]")
+    for attempt in range(3):
+        if git("push").returncode == 0:
+            return
+        git("fetch", "origin", "main")
+        git("rebase", "origin/main")
+    print("push failed after rebase retries")
 
 
 def set_status(task, states):
     data = {"updated": now(), "issue": int(ISSUE) if ISSUE.isdigit() else None,
-            "task": task,
+            "task": task, "requests": REQUESTS["count"],
             "agents": {a: {"state": states.get(a, ("idle", ""))[0],
                            "note": states.get(a, ("idle", ""))[1]} for a in AGENTS}}
     (ROOT / "status.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
@@ -84,62 +98,163 @@ def comment(body):
                  "Content-Type": "application/json"})
     try:
         urllib.request.urlopen(req, timeout=30).read()
-    except Exception as e:  # visible in log, never silent
+    except Exception as e:
         print("comment failed:", e)
 
 
+def _pace():
+    """40 RPM free-tier pacing: >=1.6s between model requests."""
+    wait = 1.6 - (time.time() - REQUESTS["last"])
+    if wait > 0:
+        time.sleep(wait)
+    REQUESTS["last"] = time.time()
+    REQUESTS["count"] += 1
+
+
 def call_model(system, user, max_tokens=800, images=None):
+    """Streaming call: reasoning/content to log = alive. 120s silence
+    watchdog, no total cap. 429/503: visible backoff, bounded retries."""
     if not API_KEY:
         raise RuntimeError("NVIDIA_API_KEY secret is missing")
+    content = ([{"type": "text", "text": user}] +
+               [{"type": "image_url", "image_url": {"url": u}} for u in images]
+               if images else user)
     payload = {"model": MODEL, "temperature": 0.4, "max_tokens": max_tokens,
-               "stream": False, "chat_template_kwargs": {"enable_thinking": False},
+               "stream": True,
                "messages": [{"role": "system", "content": system},
-                            {"role": "user", "content": (
-                                [{"type": "text", "text": user}] +
-                                [{"type": "image_url",
-                                  "image_url": {"url": u}} for u in images]
-                                if images else user)}]}
-    req = urllib.request.Request(
-        "https://integrate.api.nvidia.com/v1/chat/completions",
-        data=json.dumps(payload).encode(), method="POST",
-        headers={"Authorization": f"Bearer {API_KEY}",
-                 "Content-Type": "application/json"})
+                            {"role": "user", "content": content}]}
+    last_err = None
+    for attempt in range(4):
+        _pace()
+        req = urllib.request.Request(
+            "https://integrate.api.nvidia.com/v1/chat/completions",
+            data=json.dumps(payload).encode(), method="POST",
+            headers={"Authorization": f"Bearer {API_KEY}",
+                     "Content-Type": "application/json"})
+        try:
+            out = []
+            with urllib.request.urlopen(req, timeout=SILENCE_WATCHDOG_S) as r:
+                for raw in r:
+                    line = raw.decode("utf-8", "replace").strip()
+                    if not line.startswith("data:"):
+                        continue
+                    data = line[5:].strip()
+                    if data == "[DONE]":
+                        break
+                    try:
+                        delta = json.loads(data)["choices"][0].get("delta", {})
+                    except Exception:
+                        continue
+                    piece = delta.get("reasoning_content") or delta.get("content") or ""
+                    if piece:
+                        print(piece, end="", flush=True)  # streamed = alive
+                        if delta.get("content"):
+                            out.append(delta["content"])
+            print()
+            text = "".join(out)
+            if not text.strip():
+                raise RuntimeError(f"model {MODEL} returned empty content")
+            return text
+        except urllib.error.HTTPError as e:
+            body = e.read().decode("utf-8", "replace")[:300]
+            last_err = RuntimeError(f"NVIDIA HTTP {e.code}: {body}")
+            if e.code in (429, 503) and attempt < 3:
+                wait = int(e.headers.get("Retry-After") or (5 * (attempt + 1) ** 2))
+                print(f"NVIDIA {e.code}, backoff {wait}s (attempt {attempt+1}/4, "
+                      f"requests so far {REQUESTS['count']})", flush=True)
+                time.sleep(min(wait, 90))
+                continue
+            raise last_err
+    raise last_err
+
+
+def parse_json_gate(text, required, gate):
+    """Canonical task object handoff gate: strict JSON + required fields."""
+    m = re.search(r"\{.*\}", text or "", re.S)
+    if not m:
+        raise ValueError(f"{gate}: no JSON object in model output")
+    obj = json.loads(m.group(0))
+    missing = [k for k in required if not obj.get(k)]
+    if missing:
+        raise ValueError(f"{gate}: missing fields {missing}")
+    return obj
+
+
+def json_stage(system, user, required, gate, max_tokens=900):
+    text = call_model(system, user, max_tokens)
     try:
-        with urllib.request.urlopen(req, timeout=300) as r:
-            data = json.loads(r.read())
-    except urllib.error.HTTPError as e:
-        raise RuntimeError(f"NVIDIA HTTP {e.code}: {e.read().decode('utf-8', 'replace')[:300]}")
-    content = (data.get("choices") or [{}])[0].get("message", {}).get("content", "")
-    if not content.strip():
-        raise RuntimeError(f"model {MODEL} returned empty content")
-    return content
+        return parse_json_gate(text, required, gate)
+    except Exception as e:
+        print(f"{gate} gate failed ({e}); one bounded JSON repair call")
+        text = call_model("Fix this into valid JSON only, no prose. "
+                          f"Required fields: {required}",
+                          text[:4000], max_tokens)
+        return parse_json_gate(text, required, gate)
 
 
 def extract_html(text):
     m = re.search(r"```(?:html)?\s*(<!doctype html.*?)```", text, re.S | re.I)
     if m:
         return m.group(1).strip()
-    i = text.lower().find("<!doctype html")
+    i = (text or "").lower().find("<!doctype html")
     return text[i:].strip() if i >= 0 else ""
 
 
-def qa_gate(html, title):
+def is_complete_html(html):
+    return "</html>" in (html or "").lower()
+
+
+def continue_html(html):
+    """Truncated output: continue from cut point, bounded, no restart."""
+    for i in range(2):
+        if is_complete_html(html):
+            return html
+        print(f"HTML truncated ({len(html)} bytes); continuation {i+1}/2")
+        tail = html[-1500:]
+        more = call_model(
+            "Continue this HTML file exactly from the cut point. Output ONLY "
+            "the continuation, no repetition, close all tags.",
+            f"File ends with:\n{tail}", 4000)
+        more = re.sub(r"^```(?:html)?|```$", "", more.strip(), flags=re.M)
+        html += more
+    return html
+
+
+def qa_gate(html, spec):
+    """Mechanical + identity + content QA."""
     problems = []
+    low = (html or "").lower()
     if len(html) < 800:
         problems.append(f"file too small ({len(html)} bytes)")
-    if "<title>" not in html.lower():
+    if "<title>" not in low:
         problems.append("missing <title>")
-    for marker in ("lorem ipsum", "TODO", "placeholder text"):
-        if marker.lower() in html.lower():
-            problems.append(f"placeholder marker: {marker}")
-    if "<script" not in html.lower() and "<button" not in html.lower():
+    if 'name="viewport"' not in low:
+        problems.append("missing viewport meta (mobile)")
+    if not is_complete_html(html):
+        problems.append("incomplete HTML (truncated, no </html>)")
+    for marker in ("lorem ipsum", "TODO", "placeholder text", "undefined",
+                   "[object object]"):
+        if marker.lower() in low:
+            problems.append(f"placeholder/broken marker: {marker}")
+    if "<script" not in low and "<button" not in low:
         problems.append("no interactive element found")
+    if low.count("<script") != low.count("</script>"):
+        problems.append("unbalanced <script> tags")
+    # Identity: requested name or core feature must be present.
+    name = str(spec.get("name", "")).strip()
+    core = str(spec.get("core_feature", "")).strip()
+    def present(phrase):
+        words = [w for w in re.findall(r"[A-Za-z0-9\u0590-\u05FF]{3,}", phrase)]
+        return words and sum(w.lower() in low for w in words) >= max(1, len(words) // 2)
+    if name and not present(name) and not present(core):
+        problems.append(f"identity: app does not mention '{name}' / core "
+                        f"feature '{core}' (wrong product?)")
+    if spec.get("language") == "he" and 'dir="rtl"' not in low:
+        problems.append("Hebrew app missing dir=rtl")
     return problems
 
 
 def fetch_existing_index(repo):
-    """Public read of existing app (org repos are public). Build job has no
-    publish token, by design. Returns (html_or_None, note)."""
     try:
         req = urllib.request.Request(
             f"https://api.github.com/repos/Ohad-apps/{repo}",
@@ -163,15 +278,28 @@ def lessons():
     return p.read_text()[:3000] if p.exists() else ""
 
 
-
 def main():
     dest = parse_destination(BODY, TITLE)
     slug = dest["repo"]
     task = re.sub(r"^\[manager\]\s*", "", TITLE)[:80]
-    states = {}
-    try:
-        states["researcher"] = ("working", "קורא קבצים מצורפים")
+    states, results = {}, {}
+    def mark(agent, state, note):
+        states[agent] = (state, note)
+        if state in ("done", "failed"):
+            results[agent] = {"ok": state == "done", "note": note}
         set_status(task, states)
+    try:
+        # Life-probe before spending real quota (visible, counted).
+        mark("researcher", "working", "בדיקת חיים למודל")
+        call_model("Reply with OK only.", "ping", 5)
+        print(f"life-probe OK: {MODEL}")
+
+        existing_html, existing_note = (None, "")
+        if dest["mode"] == "existing":
+            existing_html, existing_note = fetch_existing_index(dest["repo"])
+            print("destination:", describe(dest), "|", existing_note)
+
+        mark("researcher", "working", "קורא קבצים מצורפים")
         attach_summary, attach_warnings = "", []
         images, pdf_texts, attach_warnings = att.collect(BODY)
         if images or pdf_texts:
@@ -181,10 +309,8 @@ def main():
                     "the boss's attachments so the builder does not have to guess.",
                     att.summary_prompt(TITLE, pdf_texts, len(images)),
                     1200, images=images or None)
-                print("vision summary chars:", len(attach_summary))
             except Exception as e:
                 attach_warnings.append(f"vision summary failed: {e}")
-                print("vision summary FAILED:", e)
         if attach_warnings:
             for w in attach_warnings:
                 record_error(f"manager-app/{slug}", "attachment", w[:200],
@@ -193,87 +319,110 @@ def main():
                              "attachment failures recorded + warned, never silent")
             comment("אזהרה: חלק מהקבצים המצורפים לא נקראו, ממשיכים עם "
                     "הבקשה עצמה. לא שקט:\n- " + "\n- ".join(attach_warnings))
-        states["researcher"] = ("working", "מפרט")
-        set_status(task, states)
-        existing_html, existing_note = (None, "")
-        if dest["mode"] == "existing":
-            existing_html, existing_note = fetch_existing_index(dest["repo"])
-            print("destination:", describe(dest), "|", existing_note)
-        spec = call_model(
-            "You are the researcher in a software factory. Write a short build spec: goal, screens, features, data. Hebrew or English matching the request. No code.",
+
+        mark("researcher", "working", "מפרט")
+        spec = json_stage(
+            "You are the researcher. Output ONLY a JSON object: "
+            '{"name": str, "goal": str, "core_feature": str, '
+            '"screens": [str], "features": [str], "data": str, '
+            '"language": "he"|"en"}. No code, no prose.',
             f"Request title: {TITLE}\nDestination: {describe(dest)}\n"
             f"Existing app: {existing_note}\n\n{BODY[:6000]}"
-            + (f"\n\nAttachment summary (vision intake):\n{attach_summary[:4000]}"
-               if attach_summary else ""), 700)
-        states["researcher"] = ("done", "מפרט מוכן")
+            + (f"\n\nAttachment summary:\n{attach_summary[:4000]}"
+               if attach_summary else ""),
+            ["name", "goal", "core_feature", "features"], "spec")
+        mark("researcher", "done", "מפרט מוכן")
 
-        states["designer"] = ("working", "עיצוב")
-        set_status(task, states)
-        design = call_model(
-            "You are the designer. Give concrete visual direction: layout, colors (restrained, no gradients/glow), typography, mobile-first. Short.",
-            f"Spec:\n{spec[:3000]}", 500)
-        states["designer"] = ("done", "כיוון עיצובי מוכן")
+        mark("designer", "working", "עיצוב")
+        design = json_stage(
+            "You are the designer. Output ONLY JSON: "
+            '{"layout": str, "colors": [str], "typography": str, "notes": str}. '
+            "Restrained colors, no gradients/glow, mobile-first.",
+            f"Spec JSON:\n{json.dumps(spec, ensure_ascii=False)[:3000]}",
+            ["layout", "colors"], "design", 600)
+        mark("designer", "done", "כיוון עיצובי מוכן")
 
-        states["lead"] = ("working", "בונה")
-        set_status(task, states)
-        html = ""
-        problems = ["not built yet"]
-        for attempt in range(3):  # initial + max 2 bounded repairs, anti-loop
+        mark("lead", "working", "בונה")
+        html, problems = "", ["not built yet"]
+        for attempt in range(3):  # initial + max 2 bounded repairs
             prompt = (
-                f"Build a complete single-file web app.\n\nSpec:\n{spec[:3500]}\n\n"
-                f"Design:\n{design[:1500]}\n\n"
-                + (f"Attachments (what the boss sent):\n{attach_summary[:3000]}\n\n"
-                   if attach_summary else "")
-                + f"Lessons (follow them):\n{lessons()}\n\n"
-                "Rules: one self-contained HTML file, inline CSS/JS, no external assets, "
-                "mobile-first, works offline, real functionality not a mockup, "
-                "Hebrew RTL if the request is Hebrew. Output ONLY the HTML in a code block.")
+                "Build a complete single-file web app.\n\n"
+                f"Canonical spec JSON:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
+                f"Design JSON:\n{json.dumps(design, ensure_ascii=False)}\n\n"
+                + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
+                + f"Lessons:\n{lessons()}\n\n"
+                "Rules: one self-contained HTML file, inline CSS/JS, mobile-first, "
+                "real functionality not a mockup, Hebrew RTL if language=he. "
+                "External data: keyless APIs only, never invent data or API "
+                "endpoints; if an external call fails show sample/offline data "
+                "and finish. Do not write probe scripts, do not self-QA more "
+                "than twice. Output ONLY the HTML in a code block.")
             if existing_html:
-                prompt += ("\n\nUPDATE/REPAIR of the existing app in this repo "
-                           "(pinned: same app, same identity, improve it, do "
-                           "not replace it with an unrelated app). Current "
-                           f"index.html:\n{existing_html[:9000]}")
+                prompt += ("\n\nUPDATE/REPAIR pinned to the existing app in this "
+                           "repo: same identity, smallest diff that satisfies "
+                           "the request, never replace it with an unrelated "
+                           f"app. Current index.html:\n{existing_html[:9000]}")
             if problems and attempt:
-                prompt += f"\n\nFix these QA problems from the previous attempt: {problems}\nPrevious HTML:\n{html[:9000]}"
-            html = extract_html(call_model(
-                "You are the lead builder. You write the whole core yourself.", prompt, 6000))
-            states["tester"] = ("working", f"בדיקה {attempt + 1}")
-            set_status(task, states)
-            problems = qa_gate(html, task)
+                prompt += (f"\n\nFix these QA problems: {problems}\n"
+                           f"Previous HTML:\n{html[:9000]}")
+            html = continue_html(extract_html(call_model(
+                "You are the lead builder. You write the whole core yourself.",
+                prompt, 6000)))
+            mark("tester", "working", f"בדיקה {attempt + 1}")
+            problems = qa_gate(html, spec)
             if not problems:
                 break
-            states["tester"] = ("failed", "; ".join(problems)[:80])
-            states["lead"] = ("working", f"תיקון {attempt + 1}")
-            set_status(task, states)
+            mark("tester", "failed", "; ".join(problems)[:80])
+            mark("lead", "working", f"תיקון {attempt + 1}")
         if problems:
+            record_error(f"manager-app/{slug}", "qa",
+                         "QA gate: " + "; ".join(problems)[:180],
+                         "builder output failed mechanical/identity QA",
+                         "bounded repairs exhausted, visible stop",
+                         "identity + mechanical QA gate before publish")
             raise RuntimeError("QA gate failed after repairs: " + "; ".join(problems))
-        states["lead"] = ("done", "בנוי")
-        states["tester"] = ("done", "בדיקות עברו")
+        mark("lead", "done", "בנוי")
+        mark("tester", "done", "בדיקות עברו")
 
-        states["critic"] = ("working", "מבקר")
-        set_status(task, states)
-        critique = call_model(
-            "You are the critic. In 5 short bullets: does this match the spec? biggest weakness? Do not rewrite code.",
-            f"Spec:\n{spec[:2000]}\n\nHTML head:\n{html[:4000]}", 400)
-        states["critic"] = ("done", "ביקורת מוכנה")
+        mark("critic", "working", "מבקר")
+        critic_skipped = False
+        try:
+            critique = call_model(
+                "You are the advisory critic. 5 short bullets: matches spec? "
+                "biggest weakness? You advise only, you do not veto. No code.",
+                f"Spec JSON:\n{json.dumps(spec, ensure_ascii=False)[:2000]}\n\n"
+                f"HTML head:\n{html[:4000]}", 400)
+            mark("critic", "done", "ביקורת מוכנה")
+        except Exception as e:
+            critic_skipped = True
+            critique = f"SKIPPED (critic unavailable: {e}). Not a pass."
+            mark("critic", "failed", "דולג: " + str(e)[:60])
+            record_error(f"manager-app/{slug}", "critic",
+                         f"critic skipped: {e}"[:200], "model 503/unavailable",
+                         "reported as skipped, never passed",
+                         "critic-skipped flag; existing-repo upgrade held")
 
         out = ROOT / "build-output"
         out.mkdir(exist_ok=True)
+        # Whitelist: builder output is app files only, never platform files.
         (out / "index.html").write_text(html)
         (out / "meta.json").write_text(json.dumps(
             {"slug": slug, "task": task, "destination": dest,
-             "existing_app": bool(existing_html),
-             "spec": spec, "design": design,
+             "existing_app": bool(existing_html), "critic_skipped": critic_skipped,
+             "agent_results": results, "requests": REQUESTS["count"],
+             "spec": json.dumps(spec, ensure_ascii=False, indent=1),
+             "design": json.dumps(design, ensure_ascii=False, indent=1),
              "critique": critique}, ensure_ascii=False))
         set_status(task, states)
         commit(["status.json", "registry/errors.json"],
                f"build done {slug} from issue #{ISSUE}, awaiting publish")
-        print("BUILD OK", slug)
+        print("BUILD OK", slug, "requests:", REQUESTS["count"])
         return 0
     except Exception as e:
         for a in AGENTS:
             if states.get(a, ("idle", ""))[0] == "working":
                 states[a] = ("failed", str(e)[:80])
+                results[a] = {"ok": False, "note": str(e)[:80]}
         try:
             set_status(task, states)
             record_error(f"manager-app/{slug}", "pipeline", str(e)[:200],
