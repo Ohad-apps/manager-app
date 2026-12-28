@@ -2,7 +2,7 @@
  "updated": "2026-12-28 21:31 UTC",
  "issue": 1,
  "task": "בנה מעבדת אבולוציה בעברית RTL. מאות יצורים צבעוניים שוחים במסך, כל אחד עם מוח קט",
- "requests": 11,
+ "requests": 12,
  "agents": {
   "researcher": {
    "state": "done",
@@ -13,8 +13,8 @@
    "note": "מוקאפ מוכן ומצולם"
   },
   "lead": {
-   "state": "working",
-   "note": "תיקון 2"
+   "state": "failed",
+   "note": "NVIDIA HTTP 502: {\"type\":\"about:blank\",\"title\":\"Bad Gateway\",\"status\":502,\"detai"
   },
   "tester": {
    "state": "failed",
