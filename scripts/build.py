@@ -541,7 +541,7 @@ def main():
             try:
                 html = continue_html(extract_html(call_model(
                     "You are the lead builder. You write the whole core yourself.",
-                    prompt, 6000, images=mockup_img)))
+                    prompt, 6000, images=mockup_img, max_http_retries=2)))
             except RuntimeError as e:
                 if not (mockup_img and "503" in str(e)):
                     raise
