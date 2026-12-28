@@ -10,6 +10,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from destination import parse_destination, describe
+import attachments as att
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = os.environ.get("MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
@@ -87,13 +88,17 @@ def comment(body):
         print("comment failed:", e)
 
 
-def call_model(system, user, max_tokens=800):
+def call_model(system, user, max_tokens=800, images=None):
     if not API_KEY:
         raise RuntimeError("NVIDIA_API_KEY secret is missing")
     payload = {"model": MODEL, "temperature": 0.4, "max_tokens": max_tokens,
                "stream": False, "chat_template_kwargs": {"enable_thinking": False},
                "messages": [{"role": "system", "content": system},
-                            {"role": "user", "content": user}]}
+                            {"role": "user", "content": (
+                                [{"type": "text", "text": user}] +
+                                [{"type": "image_url",
+                                  "image_url": {"url": u}} for u in images]
+                                if images else user)}]}
     req = urllib.request.Request(
         "https://integrate.api.nvidia.com/v1/chat/completions",
         data=json.dumps(payload).encode(), method="POST",
@@ -165,6 +170,29 @@ def main():
     task = re.sub(r"^\[manager\]\s*", "", TITLE)[:80]
     states = {}
     try:
+        states["researcher"] = ("working", "קורא קבצים מצורפים")
+        set_status(task, states)
+        attach_summary, attach_warnings = "", []
+        images, pdf_texts, attach_warnings = att.collect(BODY)
+        if images or pdf_texts:
+            try:
+                attach_summary = call_model(
+                    "You are the vision intake of a software factory. You read "
+                    "the boss's attachments so the builder does not have to guess.",
+                    att.summary_prompt(TITLE, pdf_texts, len(images)),
+                    1200, images=images or None)
+                print("vision summary chars:", len(attach_summary))
+            except Exception as e:
+                attach_warnings.append(f"vision summary failed: {e}")
+                print("vision summary FAILED:", e)
+        if attach_warnings:
+            for w in attach_warnings:
+                record_error(f"manager-app/{slug}", "attachment", w[:200],
+                             "download/parse/vision failure",
+                             "continued with prompt only, warned on issue",
+                             "attachment failures recorded + warned, never silent")
+            comment("אזהרה: חלק מהקבצים המצורפים לא נקראו, ממשיכים עם "
+                    "הבקשה עצמה. לא שקט:\n- " + "\n- ".join(attach_warnings))
         states["researcher"] = ("working", "מפרט")
         set_status(task, states)
         existing_html, existing_note = (None, "")
@@ -174,7 +202,9 @@ def main():
         spec = call_model(
             "You are the researcher in a software factory. Write a short build spec: goal, screens, features, data. Hebrew or English matching the request. No code.",
             f"Request title: {TITLE}\nDestination: {describe(dest)}\n"
-            f"Existing app: {existing_note}\n\n{BODY[:6000]}", 700)
+            f"Existing app: {existing_note}\n\n{BODY[:6000]}"
+            + (f"\n\nAttachment summary (vision intake):\n{attach_summary[:4000]}"
+               if attach_summary else ""), 700)
         states["researcher"] = ("done", "מפרט מוכן")
 
         states["designer"] = ("working", "עיצוב")
@@ -191,7 +221,10 @@ def main():
         for attempt in range(3):  # initial + max 2 bounded repairs, anti-loop
             prompt = (
                 f"Build a complete single-file web app.\n\nSpec:\n{spec[:3500]}\n\n"
-                f"Design:\n{design[:1500]}\n\nLessons (follow them):\n{lessons()}\n\n"
+                f"Design:\n{design[:1500]}\n\n"
+                + (f"Attachments (what the boss sent):\n{attach_summary[:3000]}\n\n"
+                   if attach_summary else "")
+                + f"Lessons (follow them):\n{lessons()}\n\n"
                 "Rules: one self-contained HTML file, inline CSS/JS, no external assets, "
                 "mobile-first, works offline, real functionality not a mockup, "
                 "Hebrew RTL if the request is Hebrew. Output ONLY the HTML in a code block.")
