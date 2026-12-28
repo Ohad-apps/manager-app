@@ -87,12 +87,31 @@ def record_failure(project, error):
         git("add", "registry/errors.json")
         git("-c", "user.name=manager-bot",
             "-c", "user.email=manager-bot@users.noreply.github.com",
-            "commit", "-m", f"record publish failure {project}")
-        push = git("push")
-        if push.returncode != 0:
-            print("registry push failed:", push.stderr[-400:])
+            "commit", "-m", f"record publish failure {project} [skip ci]")
+        push_rebase()
     except Exception as inner:
         print("failure recording also failed:", inner)
+
+
+def push_rebase():
+    """Concurrent-push safety: fetch/rebase onto latest main, bounded."""
+    for _ in range(3):
+        if git("push").returncode == 0:
+            return True
+        git("fetch", "origin", "main")
+        git("rebase", "origin/main")
+    print("push failed after rebase retries")
+    return False
+
+
+def dispatch_pages():
+    """GITHUB_TOKEN pushes don't trigger workflows: dispatch Pages explicitly.
+    PAT pushes do trigger, so bot commits carry [skip ci] as loop guard."""
+    status, data = api("POST",
+        f"/repos/{REPO}/actions/workflows/pages.yml/dispatches",
+        {"ref": "main"}, token=GH_TOKEN or TOKEN)
+    print("pages dispatch:", status)
+    return status in (201, 204)
 
 
 def repo_exists(name):
@@ -176,17 +195,29 @@ def update_gallery(dest, task):
     git("add", "projects.json")
     git("-c", "user.name=manager-bot",
         "-c", "user.email=manager-bot@users.noreply.github.com",
-        "commit", "-m", f"gallery: {dest['repo']} from issue #{ISSUE}")
-    push = git("push")
-    if push.returncode != 0:
-        print("gallery push failed:", push.stderr[-400:])
+        "commit", "-m", f"gallery: {dest['repo']} from issue #{ISSUE} [skip ci]")
+    push_rebase()
+    dispatch_pages()
 
 
 def main():
     if "--preflight" in sys.argv:
         return preflight()
 
+    # Platform protection: publish only whitelisted app files.
+    allowed = {"index.html", "meta.json"}
+    present = {f.name for f in (ROOT / "build-output").iterdir()}
+    if not present <= allowed:
+        raise RuntimeError(f"build-output contains non-whitelisted files: "
+                           f"{sorted(present - allowed)}")
     meta = json.loads((ROOT / "build-output" / "meta.json").read_text())
+    dest0 = meta.get("destination") or {}
+    if dest0.get("mode") == "existing" and meta.get("existing_app") \
+            and meta.get("critic_skipped"):
+        raise RuntimeError(
+            "critic was SKIPPED on an existing-repo upgrade: publish held "
+            "for Ohad's review (mechanical QA alone never overwrites a "
+            "live app). Resend the request to retry.")
     html = (ROOT / "build-output" / "index.html").read_text()
     task = meta["task"]
     dest = meta.get("destination") or parse_destination(BODY, TITLE)
@@ -245,7 +276,11 @@ def main():
 
     pages_note = ensure_pages(name, branch)
     update_gallery(dest, task)
+    agent_lines = "\n".join(
+        f"- {'✓' if r.get('ok') else '✗'} {a}: {r.get('note','')}"
+        for a, r in (meta.get("agent_results") or {}).items())
     comment(f"הצוות סיים. {action_he}: **Ohad-apps/{name}**\n\n"
+            f"סוכנים (בקשות מודל: {meta.get('requests','?')}):\n{agent_lines}\n\n"
             f"- אתר חי: {site_url(dest)}\n"
             f"- ריפו: https://github.com/Ohad-apps/{name}\n"
             f"- {pages_note}\n"
