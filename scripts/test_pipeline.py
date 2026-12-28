@@ -29,6 +29,21 @@ assert any("placeholder" in p for p in build.qa_gate(good + "lorem ipsum", spec)
 he = {**spec, "language": "he"}
 assert any("rtl" in p for p in build.qa_gate(good, he))
 
+# Legitimate JS undefined must pass (qa false positive, evolution-lab)
+js_undefined = good.replace(
+    "let x=1;",
+    "let x; if (typeof x !== 'undefined' && x !== undefined) x = 1;")
+assert build.qa_gate(js_undefined, spec) == [], build.qa_gate(js_undefined, spec)
+# Visible rendered undefined must fail
+for visible in ("<p>undefined</p>",
+                "<script>el.textContent = 'undefined';</script>",
+                "<h2>Score: undefined</h2>"):
+    bad = good.replace("</body>", visible + "</body>")
+    assert any("undefined" in p for p in build.qa_gate(bad, spec)), visible
+bad_title = good.replace("<title>Coffee Timer</title>",
+                         "<title>Coffee Timer undefined</title>")
+assert any("undefined" in p for p in build.qa_gate(bad_title, spec))
+
 # Truncation: mock continuation, stitch, no restart
 calls = []
 build.call_model = lambda system, user, max_tokens=800, images=None: \
