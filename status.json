@@ -17,8 +17,8 @@
    "note": "בונה"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 1"
+   "state": "failed",
+   "note": "JS references missing element ids: ['pauseBtn', 'resetBtn']"
   },
   "critic": {
    "state": "idle",
