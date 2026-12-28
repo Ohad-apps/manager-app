@@ -565,6 +565,11 @@ def main():
                 except Exception as e:
                     shot_paths, console_errors = [], [f"screenshot failed: {e}"]
                     print("screenshot capture failed:", e)
+            # Runtime crash in the rendered page = QA failure, judge or not.
+            js_errors = [e for e in console_errors
+                         if "favicon" not in e.lower()]
+            if js_errors:
+                problems = problems + [f"runtime JS errors in rendered page: {js_errors[:3]}"]
             if not problems and shot_paths:
                 mark("tester", "working", "בדיקה ויזואלית: שופט צילומי מסך")
                 mark("critic", "working", "מבקר בתוך השופט הוויזואלי")
