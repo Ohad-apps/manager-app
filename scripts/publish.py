@@ -14,7 +14,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from destination import parse_destination, describe, site_url
+from destination import parse_destination, describe, site_url, resolve_effective
 
 ROOT = Path(__file__).resolve().parent.parent
 TOKEN = os.environ.get("MANAGER_GITHUB_TOKEN", "")
@@ -126,7 +126,7 @@ def preflight():
         return 1
     print("MANAGER_GITHUB_TOKEN present (value never printed)")
     try:
-        dest = parse_destination(BODY, TITLE)
+        dest = resolve_effective(parse_destination(BODY, TITLE))
     except ValueError as e:
         comment(f"היעד בבקשה לא תקין, הבנייה עצרה לפני בזבוז מכסה: `{e}`\n"
                 "שלח בקשה חדשה מהמנהל עם ריפו חדש בשם תקין או ריפו קיים.")
@@ -220,7 +220,7 @@ def main():
             "live app). Resend the request to retry.")
     html = (ROOT / "build-output" / "index.html").read_text()
     task = meta["task"]
-    dest = meta.get("destination") or parse_destination(BODY, TITLE)
+    dest = resolve_effective(meta.get("destination") or parse_destination(BODY, TITLE))
     name = dest["repo"]
     spec_md = (f"# {task}\n\n## Spec\n{meta['spec']}\n\n## Design\n"
                f"{meta['design']}\n\n## Critique\n{meta['critique']}\n")
