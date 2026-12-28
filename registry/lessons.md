@@ -58,3 +58,12 @@ then visible error. No silent model fallback.
 ## Commit identity must be github-actions[bot]
 manager-bot@users.noreply.github.com maps to a real unrelated user
 (Manager-Bot). Bot commits use 41898282+github-actions[bot]@users.noreply.github.com.
+
+## Visual QA: render it, screenshot it, judge the pixels (qa-no-visual)
+Mechanical QA (ids exist, no placeholders) passed an app that looked
+horrible. Nobody had rendered it. After mechanical QA, Playwright
+screenshots at iPhone 390x844 + desktop 1280x800 go to the vision model
+with spec/design intent; score <6 or critical defects (overlap, clipped,
+blank, unreadable) return concrete defects to the builder inside the
+existing max-2 repairs. Vision 503 after one retry = SKIPPED in status
+and meta, never claimed passed. Screenshots saved as workflow artifacts.
