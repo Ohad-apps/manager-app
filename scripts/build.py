@@ -33,6 +33,7 @@ REPO = os.environ.get("GITHUB_REPOSITORY", "Ohad-apps/manager-app")
 ISSUE = os.environ.get("ISSUE_NUMBER", "")
 TITLE = os.environ.get("ISSUE_TITLE", "")
 BODY = os.environ.get("ISSUE_BODY", "")
+EXTRA = os.environ.get("EXTRA_INSTRUCTION", "").strip()
 AGENTS = ["researcher", "designer", "lead", "tester", "critic"]
 REQUESTS = {"count": 0, "last": 0.0}
 SILENCE_WATCHDOG_S = 120
@@ -363,6 +364,7 @@ def main():
             '"language": "he"|"en"}. No code, no prose.',
             f"Request title: {TITLE}\nDestination: {describe(dest)}\n"
             f"Existing app: {existing_note}\n\n{BODY[:6000]}"
+            + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else "")
             + (f"\n\nAttachment summary:\n{attach_summary[:4000]}"
                if attach_summary else ""),
             ["name", "goal", "core_feature", "features"], "spec")
@@ -373,7 +375,8 @@ def main():
             "You are the designer. Output ONLY JSON: "
             '{"layout": str, "colors": [str], "typography": str, "notes": str}. '
             "Restrained colors, no gradients/glow, mobile-first.",
-            f"Spec JSON:\n{json.dumps(spec, ensure_ascii=False)[:3000]}",
+            f"Spec JSON:\n{json.dumps(spec, ensure_ascii=False)[:3000]}"
+            + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else ""),
             ["layout", "colors"], "design", 600)
         mark("designer", "done", "כיוון עיצובי מוכן")
 
@@ -391,7 +394,8 @@ def main():
                 "External data: keyless APIs only, never invent data or API "
                 "endpoints; if an external call fails show sample/offline data "
                 "and finish. Do not write probe scripts, do not self-QA more "
-                "than twice. Output ONLY the HTML in a code block.")
+                "than twice. Output ONLY the HTML in a code block."
+                + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else ""))
             if existing_html:
                 prompt += ("\n\nUPDATE/REPAIR pinned to the existing app in this "
                            "repo: same identity, smallest diff that satisfies "
