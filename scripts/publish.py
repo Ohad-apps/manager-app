@@ -182,6 +182,10 @@ def ensure_pages(repo, branch):
 
 
 def update_gallery(dest, task, is_apk=False, unjudged=False):
+    # Build job commits status.json during the build; refresh gallery +
+    # status from latest main first or the push/rebase conflicts.
+    git("fetch", "origin", "main")
+    git("checkout", "origin/main", "--", "projects.json", "status.json")
     projects_path = ROOT / "projects.json"
     projects = json.loads(projects_path.read_text())
     site = site_url(dest)
