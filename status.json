@@ -37,7 +37,8 @@
   },
   "critic": {
    "state": "failed",
-   "note": "דולג עם השופט הוויזואלי"
+   "note": "שופט דולג (503) — פורסם בלי שיפוט, מסומן"
   }
- }
+ },
+ "visual_judge": "skipped-503-unjudged"
 }
