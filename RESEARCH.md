@@ -35,10 +35,10 @@ the frozen artifact. No parallel code writers.
 - Constrained fill-in-the-middle decoding reduces syntax errors in
   recommended code. https://arxiv.org/pdf/2402.17988
 
-Factory consequence: designer mockup is the locked HTML/CSS skeleton,
-builder outputs only JS; pipeline assembles. Structural failure classes
-(invented ids, broken layout) are removed by construction; remaining
-value/logic failures are caught by execution QA below.
+Factory consequence: originally designer mockup as locked skeleton,
+builder JS only. OWNER OVERRIDE 2026-12-29: skeleton cancelled; mockup
+is reference only and the builder writes the full file. The locked-id
+contract and all execution/visual gates below remain the guardrails.
 
 ## Static gates before execution
 
@@ -114,3 +114,6 @@ this is a prompt structure, not a claimed measured gain here.)
   advisory only stays).
 - Bigger screenshots for the judge (no evidence; downscale kept for
   speed/reliability, layout judgment is the task).
+- Canvas drawing spec / genre palette direction in prompts (2026-12-29:
+  no evidence found in this research for either; not added. The visual
+  judge vs mockup + interaction/pixel gates are the evidenced route.)
