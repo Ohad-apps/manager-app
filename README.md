@@ -238,8 +238,14 @@ custom OpenAI-compatible NVIDIA provider
 permission rules allowing edits only to `index.html`/`style.css`/`app.js`
 and bash only for `node --check app.js` (external_directory, webfetch and
 subagents denied), plus a deterministic post-run allowlist validation.
-Budgets: agent steps cap (28 initial / 16 repair), 240s silence watchdog,
-30min per-attempt wall clock. Researcher/designer packets, mockup, skills
+Budgets: agent steps cap (28 initial / 16 repair), 600s silence watchdog,
+30min per-attempt wall clock. Builder thinking is ON (owner 2026-12-29,
+after the bus game shipped with overlapping panels): model options send
+`chat_template_kwargs.enable_thinking=true` with a bounded
+`reasoning_budget` of 4096 tokens per step (output limit 16384, so
+thinking cannot eat the whole step), `reasoning_content` interleaved;
+reasoning events are logged (bounded preview) and count as alive for the
+silence watchdog. Researcher/designer packets, mockup, skills
 and lessons are seeded read-only under `context/`. Mechanical gates,
 interaction screenshots, visual judge and the separate publish job are
-unchanged; a skipped judge still holds publish.
+unchanged; a skipped judge publishes marked unjudged (owner policy).
