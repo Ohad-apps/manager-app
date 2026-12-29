@@ -1,0 +1,43 @@
+{
+ "issue": 6,
+ "task": "בנה משחק נהג אוטובוס מורכב לאייפון בעברית RTL עם הגה מסתובב במגע",
+ "recorded": "2026-12-29 18:31 UTC",
+ "plan": {
+  "project_type": "game-web",
+  "genre_skill": "game",
+  "acceptance_tests": [
+   "Touching and dragging the steering wheel rotates the wheel graphic in real time; releasing causes gradual return to center, and the bus heading changes proportionally while the wheel is turned.",
+   "Pressing gas/brake pedals changes speed; the speedometer displays a finite number and never NaN; releasing gas lets the bus coast or brake realistically.",
+   "Road, lanes, buildings, trees, and other cars render in the driver view; colliding with another car triggers a visible collision penalty and stops the bus.",
+   "At a marked bus stop, tapping the door button opens doors; passenger count increases/decreases and money updates; doors close before driving away.",
+   "Intersection traffic lights cycle red-yellow-green; crossing on red adds a visible fine; crosswalk pedestrians appear and block the crosswalk.",
+   "Side mirrors show traffic behind/to the side; the minimap shows the next stop and distance; all Hebrew UI text is RTL, fully visible, unclipped, and the page does not scroll on iPhone touch.",
+   "Start/pause/restart/end-shift buttons work; the end-shift screen shows score, passengers, fines, and rating; the loop uses requestAnimationFrame and maintains smooth animation."
+  ],
+  "implementation_order": [
+   "Scaffold repo Ohad-apps/bus-driver-game with index.html, style.css, app.js; set Hebrew lang/dir RTL and mobile viewport with no user-scalable and no overscroll.",
+   "Implement canvas resize and requestAnimationFrame game loop with fixed timestep; guard all math against NaN.",
+   "Build touch steering wheel: drag rotation, visual transform, gradual return-to-center, mapped to bus steering angle.",
+   "Build touch gas/brake pedals, speedometer, and gear/drive state UI in Hebrew RTL.",
+   "Implement projected road/lane system with moving buildings, trees, and AI traffic cars; add basic AABB collision.",
+   "Add bus stop system: marked stops, door open/close button, passenger boarding/alighting, fare collection, passenger and money counters.",
+   "Add traffic lights at intersections, red-light fines, crosswalks and pedestrians; add speeding fines.",
+   "Add side mirrors (rear/side projected view), minimap with next stop and distance HUD.",
+   "Add scoring: stop accuracy, passengers, time, fines, collision penalties; end-of-shift rating screen.",
+   "Add start/pause/restart/end-shift menus; Hebrew RTL text layout with no clipping/overlap; verify iPhone touch and scroll prevention.",
+   "Polish animations, fix NaN/edge cases, verify requestAnimationFrame smoothness on iPhone.",
+   "Final QA against all acceptance tests; commit to Ohad-apps/bus-driver-game."
+  ],
+  "risks": [
+   "iOS Safari touch handling for rotational steering can drift or lose touch identifier, causing stuck rotation or failed center return.",
+   "Projected road and AI traffic collision at high speed may tunnel or produce NaN if delta time is large.",
+   "Hebrew RTL text in HTML/CSS overlay over canvas may clip or overlap on iPhone notch/safe-area sizes.",
+   "Rendering side mirrors and minimap each frame can drop below 60 FPS on older iPhones.",
+   "Bus-stop docking precision and door/passenger state machine may desync animation with gameplay logic.",
+   "Preventing page scroll/zoom during touch gameplay on iOS Safari requires careful touch-action and viewport meta tags."
+  ],
+  "estimated_requests": 12,
+  "rationale": "The issue explicitly constrains project_type to game-web and describes a browser canvas game with touch controls, so it is classified as game-web with genre_skill game. It is not android-apk because it runs in a browser on iPhone and the issue does not state Type: android-apk. The scope is a complex simulation/game requiring canvas rendering, touch input, game loop, UI, and scoring, so estimated requests are on the higher end of the typical range."
+ },
+ "pipeline": "web"
+}
