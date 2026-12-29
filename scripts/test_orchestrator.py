@@ -42,6 +42,14 @@ for bad, needle in [
         ("not a dict", "not a JSON object")]:
     probs = orch.validate_plan(bad)
     assert any(needle in p for p in probs), (bad, probs)
+# Multi-file gate: real leak in a step fails; naming files in
+# rationale/risks to reject them passes (run 52565433899)
+leak = {**GOOD, "implementation_order": ["create style.css", "wire app.js"]}
+assert any("multi-file" in p for p in orch.validate_plan(leak))
+neg = {**GOOD,
+       "rationale": "single HTML file, no separate style.css or app.js",
+       "risks": ["plan assuming separate style.css would fail"]}
+assert orch.validate_plan(neg) == [], orch.validate_plan(neg)
 # Null genre + empty risks are valid
 assert orch.validate_plan({**GOOD, "genre_skill": None, "risks": []}) == []
 
