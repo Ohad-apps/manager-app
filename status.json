@@ -1,24 +1,24 @@
 {
- "updated": "2026-12-29 12:32 UTC",
+ "updated": "2026-12-29 12:34 UTC",
  "issue": 3,
  "task": "בנה עיר חיה בעברית RTL. מאות תושבים נעים בין בתים, עבודה וחנות, עם כסף, רעב ואוש",
- "requests": 10,
+ "requests": 0,
  "agents": {
   "researcher": {
-   "state": "done",
-   "note": "מפרט מוכן"
+   "state": "working",
+   "note": "בדיקת חיים למודל"
   },
   "designer": {
-   "state": "done",
-   "note": "מוקאפ מוכן ומצולם"
+   "state": "idle",
+   "note": ""
   },
   "lead": {
-   "state": "failed",
-   "note": "QA gate failed after repairs: JS syntax error (node --check): SyntaxError: Unexp"
+   "state": "idle",
+   "note": ""
   },
   "tester": {
-   "state": "failed",
-   "note": "JS syntax error (node --check): SyntaxError: Unexpected end of input. Fix the sy"
+   "state": "idle",
+   "note": ""
   },
   "critic": {
    "state": "idle",
