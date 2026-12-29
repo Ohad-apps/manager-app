@@ -74,6 +74,10 @@ reported as skipped, never as passed.
   (new element allowed only with its HTML in the same output), and all
   gates stay: function/syntax, runtime errors, Playwright interaction
   clicks, canvas pixel check, visual judge vs mockup, focused repair.
+- Genre skill library (`skills/`): instruction/example packs loaded
+  selectively per request type (canvas-simulation, game, dashboard,
+  form-tool, + hebrew-rtl for Hebrew) into designer/builder prompts
+  with registry lessons. Never the whole library.
 - Visual judge skipped = publish held for new and existing repos alike.
   Only a one-time owner approval (`allow_unjudged_publish` dispatch
   input) overrides, marked in the issue comment.
