@@ -42,6 +42,25 @@
    "note": "benchmark workflow rerun; runner classified fail/publish/judge-skipped/plan-web but results commit lost to git identity bug (fixed); requests/peak from status.json; mechanical QA passed, judge skipped again, publish held",
    "source": "observed-run",
    "date": "2026-12-29T13:30:16Z"
+  },
+  {
+   "benchmark": "dashboard",
+   "issue": 5,
+   "run_id": 52565433899,
+   "date": "2026-12-29T16:36:34Z",
+   "source": "benchmark.py",
+   "result": "fail",
+   "stage": "build/verify",
+   "jobs": {
+    "resolve": "success",
+    "preflight": "success",
+    "build": "failure",
+    "publish": "skipped"
+   },
+   "requests": 3,
+   "judge": "unknown",
+   "plan_type": null,
+   "run_conclusion": "failure"
   }
  ]
 }
