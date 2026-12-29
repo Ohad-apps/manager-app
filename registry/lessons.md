@@ -100,3 +100,14 @@ injects it before </body>. Layout/ids cannot drift; repairs are JS-only
 small diffs. Plus node --check syntax gate, Playwright interaction test
 (click buttons/canvas, errors after clicks fail), canvas pixel check
 (blank canvas fails without the judge), judge images downscaled 720px.
+
+## Skeleton cancelled, unjudged publish held (owner, 2026-12-29)
+living-city published with visual judge skipped (NVIDIA 503) because the
+hold applied only to existing/gallery repos; result looked poor, canvas
+scene had no designer. Owner cancelled skeleton-first entirely: mockup =
+reference only, builder writes full HTML/CSS/JS. Kept: locked id contract,
+function/syntax gates, runtime + Playwright interaction clicks, canvas
+pixel check, visual judge vs mockup, one focused repair. Publish now held
+when judge skipped for new repos too; one-time owner flag
+allow_unjudged_publish overrides and is marked. Canvas drawing spec and
+genre palette: no evidence in RESEARCH.md, not added.
