@@ -626,6 +626,17 @@
    "check": "publish.py unjudged marking; test_pipeline policy test; benchmark skipped judge != pass",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-058",
+   "project": "manager-app/busdriver",
+   "category": "quality",
+   "error": "OpenCode builder produced overlapping panels/empty mirrors (bus game screenshot 2026-12-29); builder ran without explicit thinking budget",
+   "cause": "designer packet is text, builder planned layout implicitly while writing code; no reasoning budget configured",
+   "fix": "builder thinking ON: enable_thinking=true, reasoning_budget=4096/step, output limit 16384, reasoning events logged and count as alive",
+   "check": "test_opencode_builder config + reasoning event assertions",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
