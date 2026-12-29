@@ -1,24 +1,24 @@
 {
- "updated": "2026-12-29 06:26 UTC",
+ "updated": "2026-12-29 08:51 UTC",
  "issue": 1,
  "task": "בנה מעבדת אבולוציה בעברית RTL. מאות יצורים צבעוניים שוחים במסך, כל אחד עם מוח קט",
- "requests": 15,
+ "requests": 0,
  "agents": {
   "researcher": {
-   "state": "done",
-   "note": "מפרט מוכן"
+   "state": "working",
+   "note": "בדיקת חיים למודל"
   },
   "designer": {
-   "state": "done",
-   "note": "מוקאפ מוכן ומצולם"
+   "state": "idle",
+   "note": ""
   },
   "lead": {
-   "state": "failed",
-   "note": "QA gate failed after repairs: JS references missing element ids: ['foodCount', '"
+   "state": "idle",
+   "note": ""
   },
   "tester": {
-   "state": "failed",
-   "note": "JS references missing element ids: ['foodCount', 'genCount', 'infoAge', 'infoCol"
+   "state": "idle",
+   "note": ""
   },
   "critic": {
    "state": "idle",
