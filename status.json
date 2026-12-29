@@ -28,8 +28,8 @@
    "note": "מוקאפ מוכן ומצולם"
   },
   "lead": {
-   "state": "working",
-   "note": "תיקון 4"
+   "state": "failed",
+   "note": "QA gate failed after repairs: no control visible in the mobile first viewport; c"
   },
   "tester": {
    "state": "failed",
