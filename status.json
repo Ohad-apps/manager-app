@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-29 18:35 UTC",
+ "updated": "2026-12-29 18:41 UTC",
  "issue": 6,
  "task": "בנה משחק נהג אוטובוס מורכב לאייפון בעברית RTL עם הגה מסתובב במגע",
  "requests": 4,
@@ -28,8 +28,8 @@
    "note": "מוקאפ מוכן ומצולם"
   },
   "lead": {
-   "state": "working",
-   "note": "OpenCode בונה"
+   "state": "failed",
+   "note": "opencode silent 240s (watchdog), steps=3"
   },
   "tester": {
    "state": "idle",
