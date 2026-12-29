@@ -108,6 +108,16 @@ def validate_plan(plan, explicit=None):
     if not isinstance(est, int) or isinstance(est, bool) or \
             not (1 <= est <= 200):
         problems.append("estimated_requests must be an integer 1-200")
+    elif est < 10:
+        # Clean path alone is ~6 calls; repairs/retries are normal.
+        problems.append("estimated_requests below floor 10: clean path "
+                        "is ~6 calls before any repair or retry")
+    blob = " ".join([str(plan.get("rationale",""))] +
+                    [str(x) for x in plan.get("implementation_order",[])])
+    for bad in ("style.css","app.js","index.js","main.js","separate file","multiple files"):
+        if bad in blob.lower():
+            problems.append(f"plan leaks multi-file assumption ({bad}); "
+                            "pipeline output is a single HTML file")
     if not isinstance(plan["rationale"], str) or \
             len(plan["rationale"].strip()) < 10:
         problems.append("rationale must be a short explanation string")
