@@ -21,7 +21,7 @@
  "agents": {
   "researcher": {
    "state": "working",
-   "note": "תוכנית: web, קורא קבצים מצורפים"
+   "note": "מפרט (במקביל למעצב)"
   },
   "designer": {
    "state": "idle",
