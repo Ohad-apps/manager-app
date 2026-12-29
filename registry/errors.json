@@ -582,6 +582,17 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-054",
+   "project": "manager-app/bus-driver-game",
+   "category": "visual-qa",
+   "error": "visual QA skipped: silence watchdog: The read operation timed out",
+   "cause": "vision model 503/unavailable after retry",
+   "fix": "reported skipped in status/meta, not passed",
+   "check": "visual-skipped flag; screenshots in artifacts",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
