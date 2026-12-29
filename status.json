@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-29 11:52 UTC",
+ "updated": "2026-12-29 11:56 UTC",
  "issue": 3,
  "task": "בנה עיר חיה בעברית RTL. מאות תושבים נעים בין בתים, עבודה וחנות, עם כסף, רעב ואוש",
- "requests": 14,
+ "requests": 16,
  "agents": {
   "researcher": {
    "state": "done",
@@ -13,8 +13,8 @@
    "note": "מוקאפ מוכן ומצולם"
   },
   "lead": {
-   "state": "working",
-   "note": "503 על תמונת מוקאפ, בונה בלי תמונה"
+   "state": "failed",
+   "note": "The read operation timed out"
   },
   "tester": {
    "state": "failed",
