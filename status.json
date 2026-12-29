@@ -1,43 +1,39 @@
 {
- "updated": "2026-12-29 13:27 UTC",
+ "updated": "2026-12-29 16:37 UTC",
  "issue": 5,
  "task": "בנה דשבורד מעקב הרגלים בעברית RTL עם גרף שבועי וסימון יומי",
- "requests": 11,
- "plan": {
-  "project_type": "web",
-  "genre_skill": "dashboard",
-  "estimated_requests": 8
- },
+ "requests": 0,
+ "plan": null,
  "rate": {
   "limit_rpm": 40,
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
   "tokens_available": 2.0,
-  "admitted": 11,
+  "admitted": 0,
   "total_wait_s": 0.0,
-  "observed_rpm": 2,
-  "peak_rpm": 4
+  "observed_rpm": 0,
+  "peak_rpm": 0
  },
  "agents": {
   "researcher": {
-   "state": "done",
-   "note": "מפרט מוכן"
+   "state": "working",
+   "note": "בדיקת חיים למודל"
   },
   "designer": {
-   "state": "done",
-   "note": "מוקאפ מוכן ומצולם"
+   "state": "idle",
+   "note": ""
   },
   "lead": {
-   "state": "done",
-   "note": "בנוי"
+   "state": "idle",
+   "note": ""
   },
   "tester": {
-   "state": "done",
-   "note": "מכני עבר, ויזואלי דולג (לא עבר)"
+   "state": "idle",
+   "note": ""
   },
   "critic": {
-   "state": "failed",
-   "note": "דולג עם השופט הוויזואלי"
+   "state": "idle",
+   "note": ""
   }
  }
 }
