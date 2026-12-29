@@ -549,6 +549,17 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-051",
+   "project": "manager-app/bus-driver-game",
+   "category": "pipeline",
+   "error": "opencode silent 240s (watchdog), steps=3",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
