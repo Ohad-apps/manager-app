@@ -37,7 +37,7 @@ given to the builder, never replace the product.
 
 ## Critic skipped is not passed
 Advisory critic never vetoes. A 503-skipped critic is reported as
-skipped; on an existing-repo upgrade publish holds for review.
+skipped, never passed; publish proceeds marked unjudged.
 A bot comment template is not proof the critic ran.
 
 ## Streaming, silence watchdog, no total cap
@@ -172,3 +172,10 @@ Publish failure comment now also carries plan/judge/requests/rate so
 the benchmark classifier can read the count.
 
 - E-047: a gate that substring-scans free text will punish the model for naming what it avoided. Scan only the field that commits to action, skip negations.
+
+## Judge 503 publishes marked unjudged (owner, 2026-12-29 evening)
+Owner reversed the publish hold: if the visual judge is skipped
+(NVIDIA 503/unavailable), publish anyway and mark it unjudged in
+gallery, status and issue comment. Mechanical gates still must pass,
+skipped is never reported as passed, and a benchmark with a skipped
+judge is still not a pass.
