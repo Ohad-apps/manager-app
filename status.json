@@ -1,39 +1,35 @@
 {
- "updated": "2026-12-29 19:58 UTC",
- "issue": 7,
+ "updated": "2026-12-29 20:34 UTC",
+ "issue": 8,
  "task": "Build from scratch a complex iPhone web game where you play as a bus driver. Heb",
- "requests": 20,
- "plan": {
-  "project_type": "game-web",
-  "genre_skill": "game",
-  "estimated_requests": 12
- },
+ "requests": 0,
+ "plan": null,
  "rate": {
   "limit_rpm": 40,
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
   "tokens_available": 2.0,
-  "admitted": 4,
+  "admitted": 0,
   "total_wait_s": 0.0,
-  "observed_rpm": 4,
-  "peak_rpm": 4
+  "observed_rpm": 0,
+  "peak_rpm": 0
  },
  "agents": {
   "researcher": {
-   "state": "done",
-   "note": "מפרט מוכן"
+   "state": "working",
+   "note": "בדיקת חיים למודל"
   },
   "designer": {
-   "state": "done",
-   "note": "מוקאפ מוכן ומצולם"
+   "state": "idle",
+   "note": ""
   },
   "lead": {
-   "state": "failed",
-   "note": "QA gate failed after repairs: no control visible in the mobile first viewport; c"
+   "state": "idle",
+   "note": ""
   },
   "tester": {
-   "state": "failed",
-   "note": "no control visible in the mobile first viewport; controls are below the fold (mo"
+   "state": "idle",
+   "note": ""
   },
   "critic": {
    "state": "idle",
