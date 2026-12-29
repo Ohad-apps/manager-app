@@ -61,6 +61,9 @@ jobs:
       - name: check token + destination (before model quota)
         env:
           MANAGER_GITHUB_TOKEN: ${{ secrets.MANAGER_GITHUB_TOKEN }}
+          MANAGER_GITHUB_APP_ID: ${{ secrets.MANAGER_GITHUB_APP_ID }}
+          MANAGER_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MANAGER_GITHUB_APP_PRIVATE_KEY }}
+          MANAGER_GITHUB_APP_INSTALLATION_ID: ${{ secrets.MANAGER_GITHUB_APP_INSTALLATION_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ needs.resolve.outputs.number }}
           ISSUE_TITLE: ${{ needs.resolve.outputs.title }}
@@ -84,6 +87,13 @@ jobs:
         run: |
           pip install --quiet playwright
           playwright install --with-deps chromium
+      - name: java + gradle (APK compile gate, explicit Type only)
+        if: "contains(needs.resolve.outputs.body, 'Type: android-apk')"
+        uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '17' }
+      - if: "contains(needs.resolve.outputs.body, 'Type: android-apk')"
+        uses: gradle/actions/setup-gradle@v3
+        with: { gradle-version: '8.7' }
       - name: lead builder + helpers
         env:
           NVIDIA_API_KEY: ${{ secrets.NVIDIA_API_KEY }}
@@ -116,6 +126,9 @@ jobs:
       - name: publish to chosen repo (new or existing), enable Pages
         env:
           MANAGER_GITHUB_TOKEN: ${{ secrets.MANAGER_GITHUB_TOKEN }}
+          MANAGER_GITHUB_APP_ID: ${{ secrets.MANAGER_GITHUB_APP_ID }}
+          MANAGER_GITHUB_APP_PRIVATE_KEY: ${{ secrets.MANAGER_GITHUB_APP_PRIVATE_KEY }}
+          MANAGER_GITHUB_APP_INSTALLATION_ID: ${{ secrets.MANAGER_GITHUB_APP_INSTALLATION_ID }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ISSUE_NUMBER: ${{ needs.resolve.outputs.number }}
           ISSUE_TITLE: ${{ needs.resolve.outputs.title }}
