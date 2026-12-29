@@ -1,43 +1,39 @@
 {
  "issue": 6,
  "task": "בנה משחק נהג אוטובוס מורכב לאייפון בעברית RTL עם הגה מסתובב במגע",
- "recorded": "2026-12-29 19:12 UTC",
+ "recorded": "2026-12-29 19:31 UTC",
  "plan": {
   "project_type": "game-web",
-  "genre_skill": "game",
+  "genre_skill": "canvas-simulation",
   "acceptance_tests": [
-   "Opening index.html on iPhone Safari shows an RTL Hebrew start screen with a start button; the viewport does not scroll horizontally and no text is clipped or overlapping.",
-   "Dragging a finger on the bottom steering wheel rotates the wheel graphic to match the finger angle; releasing causes a smooth return to center; bus heading changes accordingly with no NaN values.",
-   "Pressing the gas and brake touch pedals updates the speedometer smoothly under requestAnimationFrame; the bus accelerates/brakes and the gear/drive state changes.",
-   "At a marked bus stop, tapping the door button opens the doors; passenger count and money update correctly; stop accuracy is recorded.",
-   "Traffic lights cycle red/yellow/green; crossing on red adds a fine and lowers score; colliding with a car or pedestrian adds a fine and triggers restart or end-shift flow.",
-   "Side mirrors display traffic behind and to the side; the minimap shows the next stop and distance; the end-shift screen shows score, passengers, fines, and rating.",
-   "Start, pause, restart, and end-shift buttons all function; animation remains smooth at 60 fps with no layout shift or text overflow."
+   "Opening screen loads on iPhone Safari with Hebrew RTL instructions, a start button, and zero console errors.",
+   "Touch-drag on the steering wheel rotates it visually, changes bus heading, and returns gradually to center on release without snapping or NaN.",
+   "Gas and brake pedals respond to touch, speedometer updates in real time, and bus accelerates/brakes without NaN values.",
+   "Bus stops at marked bus stops, doors open via button, passenger count and money update on boarding/alighting.",
+   "Traffic lights cycle red/yellow/green; running a red light issues a fine and appears in the end-of-shift summary.",
+   "Side mirrors show rear/side traffic, minimap shows next stop and distance, and all Hebrew text is unclipped and unoverlapped.",
+   "Game runs via requestAnimationFrame on iPhone with no page scroll, smooth animation, and working pause/restart/end-shift screens."
   ],
   "implementation_order": [
-   "Scaffold repo Ohad-apps/bus-driver-game with index.html, style.css, app.js; set RTL Hebrew, iPhone viewport meta, and CSS to prevent scroll/zoom.",
-   "Implement canvas resize and requestAnimationFrame game loop with fixed timestep; guard all math against NaN.",
-   "Build UI layer: start screen, HUD (speedometer, gear, money, passengers, timer), pause/restart/end-shift screens with RTL Hebrew fonts and no overflow.",
-   "Implement touch steering wheel: large bottom wheel, rotational drag tracking, visual wheel rotation, gradual return-to-center on release.",
-   "Implement gas/brake touch pedals and vehicle physics: acceleration, braking, speed cap, drive state, speedometer binding.",
-   "Build pseudo-3D driver view: moving road with lanes, buildings, trees, AI traffic cars, and collision detection.",
-   "Implement bus stop system: marked stops, stop-precision detection, door open/close button, passenger boarding/alighting, fare collection, counters.",
-   "Implement traffic system: red/yellow/green traffic lights at intersections, red-light fines, crosswalks, pedestrian AI.",
-   "Implement side mirrors showing rear/side traffic and minimap with next stop and distance; integrate into HUD.",
-   "Implement scoring: stop accuracy, passenger count, time bonus, fines for collisions/red lights/speeding, end-of-shift rating screen.",
-   "Polish for iPhone: touch-action none, safe-area insets, RTL text overflow fixes, visual/audio feedback, performance tuning for smooth rAF.",
-   "Final QA: verify all acceptance tests on iPhone/Safari, fix clipped or overlapping text, ensure no NaN, commit to Ohad-apps/bus-driver-game."
+   "Create repo Ohad-apps/bus-driver-game with index.html, style.css, app.js; set Hebrew lang, dir=rtl, viewport for iPhone, disable user-scaling and scroll.",
+   "Build canvas shell and requestAnimationFrame loop with fixed timestep; add opening screen (Hebrew instructions, start button).",
+   "Implement touch steering wheel: radial drag angle, visual rotation, deadzone, gradual return-to-center, wire to bus steering.",
+   "Implement bus physics: throttle/brake, speed, gear/drive mode, lane movement, collision detection, speedometer HUD.",
+   "Create road environment: lanes, buildings, trees, AI traffic, traffic lights (red/yellow/green), crosswalks, pedestrians; red-light and speeding fines.",
+   "Add bus stop system: marked stops, stop-accuracy scoring, door open/close button, passenger boarding/alighting, fare collection, counters.",
+   "Add mirrors (rear/side views), minimap with next stop and distance, full HUD (speed, passengers, money, score, time).",
+   "Add pause, restart, and end-shift screens with summary rating (stopping accuracy, passengers, fines, time); verify no NaN and no Hebrew text clipping/overlap.",
+   "Test on iPhone Safari: touch-only, no scroll, 60fps, all controls responsive; fix layout and visual bugs."
   ],
   "risks": [
-   "iOS Safari touch handling can cause accidental page scroll or zoom during steering wheel drag if touch-action is not strictly none.",
-   "Pseudo-3D driver view with many moving objects may drop frames on older iPhones unless object pooling and culling are used.",
-   "RTL Hebrew dynamic text (scores, timers, passenger counts) can overflow or overlap if container sizes are not flexible.",
-   "Door open/close animations synchronized with passenger boarding state machines can desync if not driven by a single state controller.",
-   "Red-light and collision fine logic must be deterministic to avoid disputed or inconsistent scoring.",
-   "Complex touch geometry on the steering wheel may produce inconsistent angle tracking across iOS Safari versions."
+   "iPhone Safari swipe/refresh gestures may conflict with steering-wheel touch drag; requires touch-action:none and preventDefault.",
+   "Canvas performance with AI traffic, mirrors, and minimap may drop frames on older iPhones.",
+   "Hebrew RTL text in canvas/CSS may clip or overlap if font sizes and container widths are not tuned.",
+   "Precise bus-stop detection and door/passenger state machine can introduce bugs if not carefully sequenced.",
+   "Bus physics tuning may feel too arcade or too simulation-heavy, affecting stop accuracy scoring fairness."
   ],
   "estimated_requests": 12,
-  "rationale": "The issue explicitly constrains project_type to game-web and describes a browser canvas game for iPhone, not a native Android APK, so it is game-web with genre game. The scope is large (steering, pedals, traffic, passengers, mirrors, minimap, scoring, multiple screens), requiring 12 ordered implementation steps and approximately 12 model calls to build, polish, and QA the multi-file web contract without bundlers or frameworks."
+  "rationale": "The issue explicitly mandates Type: game-web and describes a browser-based canvas simulation for iPhone touch, not a native Android APK. It requires the web pipeline output (index.html + style.css + app.js, no bundler/framework). genre_skill is canvas-simulation because the core is a 2D canvas driving/bus simulator. estimated_requests is 12 to cover scaffolding, physics, UI, traffic/stop systems, iPhone touch testing, and polish."
  },
  "pipeline": "web"
 }
