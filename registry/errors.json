@@ -511,9 +511,9 @@
    "project": "manager-app/benchmark-dashboard",
    "category": "pipeline",
    "error": "orchestrator plan invalid after one repair, visible stop (no build): plan leaks multi-file assumption (style.css); pipeline output is a single HTML file; plan leaks multi-file assumption (app.js); pip",
-   "cause": "see issue log",
-   "fix": "visible stop, no silent fallback",
-   "check": "status + registry + issue comment on every failure",
+   "cause": "multi-file gate scanned rationale, where planner named style.css/app.js to reject them; false positive (run 52565433899)",
+   "fix": "gate scans implementation_order steps only, negated steps skipped",
+   "check": "test_orchestrator: leak step fails, negated rationale/risks pass",
    "count": 1,
    "date": "2026-12-29"
   }
