@@ -1,0 +1,40 @@
+{
+ "issue": 7,
+ "task": "Build from scratch a complex iPhone web game where you play as a bus driver. Heb",
+ "recorded": "2026-12-29 19:43 UTC",
+ "plan": {
+  "project_type": "game-web",
+  "genre_skill": "game",
+  "acceptance_tests": [
+   "Game opens full-screen on iPhone Safari/Chrome with Hebrew RTL layout, no horizontal scroll, and all UI text reads right-to-left.",
+   "Dragging the steering wheel rotates the bus smoothly; releasing returns the wheel to center and the bus straightens.",
+   "Touching gas/brake pedals changes speed shown on the speedometer; doors open/close via dedicated button.",
+   "Passengers board at route stops, pay fares, and the ticket/change display updates correctly.",
+   "Crossing a red traffic light issues a visible fine and reduces score; green light permits passage.",
+   "Completing the route advances the day counter and saves/displays the final score.",
+   "Canvas maintains smooth 60fps rendering with no placeholder graphics; every button and control is functional."
+  ],
+  "implementation_order": [
+   "Create repo Ohad-apps/bussdrive and scaffold index.html, style.css, app.js with mobile-first RTL Hebrew CSS and full-screen canvas.",
+   "Build touch input system: multi-touch steering wheel angle tracking, gas/brake pedal zones, door toggle button.",
+   "Implement bus physics: acceleration, braking, steering, realistic return-to-center, speed limits, and basic collision.",
+   "Develop canvas renderer: road, bus, other cars, traffic lights, day/night cycle, and HUD (speedometer, score, tickets).",
+   "Code route system: multiple stops, passenger boarding/alighting, fare collection, and change calculation.",
+   "Add traffic enforcement: red-light fines, speeding or collision penalties, and score updates.",
+   "Implement day progression, game loop states (menu, playing, game over), and score persistence.",
+   "Optimize render loop for 60fps, prevent iOS Safari scroll/zoom interference, and polish Hebrew UI text.",
+   "Test on iPhone devices against all acceptance tests; fix bugs and verify repo contains exactly index.html, style.css, app.js."
+  ],
+  "risks": [
+   "Steering return-to-center and pedal responsiveness may feel imprecise on capacitive touch without haptic feedback.",
+   "Maintaining 60fps canvas with multiple cars, passengers, and UI on older iPhone hardware.",
+   "Hebrew RTL text rendering inside canvas HUD and CSS layout can cause alignment bugs.",
+   "Complex interacting state (doors, passengers, traffic lights, fines) risks spaghetti code without a framework.",
+   "iOS Safari touch defaults (pull-to-refresh, zoom, scroll) may hijack game controls.",
+   "Repo Ohad-apps/bussdrive may already exist, violating the create-exactly-this-name requirement."
+  ],
+  "estimated_requests": 12,
+  "rationale": "Classified as game-web because the issue explicitly requests a web game for iPhone browser, not a native Android APK; it fits the supported web pipeline with index.html/style.css/app.js and no bundler. The feature set is a canvas-based driving simulation game, so genre_skill is game."
+ },
+ "pipeline": "web"
+}
