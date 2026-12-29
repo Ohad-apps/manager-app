@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-29 10:11 UTC",
+ "updated": "2026-12-29 10:12 UTC",
  "issue": 1,
  "task": "בנה מעבדת אבולוציה בעברית RTL. מאות יצורים צבעוניים שוחים במסך, כל אחד עם מוח קט",
- "requests": 5,
+ "requests": 6,
  "agents": {
   "researcher": {
    "state": "done",
@@ -17,8 +17,8 @@
    "note": "תיקון 2"
   },
   "tester": {
-   "state": "failed",
-   "note": "canvas #simCanvas is blank/near-empty (0 colors after load + clicks); the main v"
+   "state": "working",
+   "note": "בדיקה 3 מכנית, אז ויזואלית"
   },
   "critic": {
    "state": "idle",
