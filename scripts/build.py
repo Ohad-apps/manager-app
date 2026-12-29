@@ -747,6 +747,12 @@ def screenshot_html(html, out_dir, interact=False):
                         except Exception:
                             continue
                     print(f"interaction test: clicked {clicked} buttons")
+                    if buttons and clicked == 0:
+                        problems.append(
+                            "controls exist but none could be clicked "
+                            "(canvas/overlay likely covers them); fix "
+                            "z-index/pointer-events so panels sit above "
+                            "the canvas")
                     in_view = page.evaluate("""() => {
                       const els = document.querySelectorAll(
                         'button, input, select, [role=button]');
@@ -949,7 +955,9 @@ def main():
                 "JavaScript into it, never rewrite your HTML/CSS. Make "
                 "it look like a finished polished product with sample "
                 "values everywhere. Canvas elements get explicit CSS "
-                "width/height. "
+                "width/height. Canvas must never overlay controls: "
+                "panels/buttons get position relative + z-index above "
+                "canvas. "
                 "CRITICAL: give EVERY element the app will need a unique "
                 "descriptive camelCase id attribute: canvas, every button, "
                 "slider, select, stat value, chart, panel, modal, list. "
