@@ -116,11 +116,12 @@ def _pace():
         REQUESTS["count"] += 1
 
 
-def call_model(system, user, max_tokens=800, images=None, max_http_retries=6):
-    """Streaming call, thinking OFF (reasoning ate tiny budgets and returned
-    empty content, run 52367831876). Empty content retries with a larger
-    budget + direct-answer instruction; then a visible error. No fallback
-    to another model."""
+def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, thinking=False, label=""):
+    """Streaming call. Thinking OFF by default (reasoning ate tiny budgets
+    and returned empty content, run 52367831876). Owner 2026-12-29:
+    researcher + designer get HIGH thinking with a large budget; builder
+    and judge stay thinking-off. Thinking call that returns empty falls
+    back ONCE to thinking-off, visibly recorded. No other-model fallback."""
     if not API_KEY:
         raise RuntimeError("NVIDIA_API_KEY secret is missing")
     content = ([{"type": "text", "text": user}] +
@@ -132,10 +133,11 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6):
     for attempt in range(max_http_retries):
         payload = {"model": MODEL, "temperature": 0.4, "max_tokens": budget,
                    "stream": True,
-                   "chat_template_kwargs": {"enable_thinking": False},
+                   "chat_template_kwargs": {"enable_thinking": bool(thinking)},
                    "messages": [{"role": "system", "content": system},
                                 {"role": "user", "content": content}]}
         _pace()
+        _t0 = time.time()
         req = urllib.request.Request(
             "https://integrate.api.nvidia.com/v1/chat/completions",
             data=json.dumps(payload).encode(), method="POST",
@@ -143,6 +145,13 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6):
                      "Content-Type": "application/json"})
         try:
             out, reasoning, finish = [], [], None
+            # Silence watchdog ONLY, no total cap (owner rule): the
+            # socket timeout applies per read, so every streamed chunk -
+            # reasoning tokens included - resets it. A thinking call may
+            # run many minutes while reasoning streams; only true
+            # silence >120s with no bytes at all trips it. Reasoning is
+            # printed to the log as it arrives, so thinking >1min is
+            # visibly alive, never counted as no output.
             with urllib.request.urlopen(req, timeout=SILENCE_WATCHDOG_S) as r:
                 for raw in r:
                     line = raw.decode("utf-8", "replace").strip()
@@ -160,14 +169,21 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6):
                     msg = choice.get("message", {}) or {}
                     c = delta.get("content") or msg.get("content") or ""
                     rc = (delta.get("reasoning_content")
-                          or msg.get("reasoning_content") or "")
+                          or delta.get("reasoning")
+                          or msg.get("reasoning_content")
+                          or msg.get("reasoning") or "")
                     if rc:
                         reasoning.append(rc)
+                        print(rc, end="", flush=True)  # stream to log
                     if c:
                         print(c, end="", flush=True)
                         out.append(c)
             print()
             text = "".join(out)
+            print(f"model call {label or '-'} thinking={bool(thinking)} "
+                  f"reasoning_chars={len(''.join(reasoning))} "
+                  f"content_chars={len(text)} "
+                  f"elapsed={time.time() - _t0:.1f}s", flush=True)
             if text.strip():
                 return text
             # Reasoning-only / empty: salvage only if reasoning itself
@@ -177,6 +193,17 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6):
                (rtext.strip().startswith("{") and rtext.strip().endswith("}")):
                 print("content empty; salvaged complete artifact from reasoning")
                 return rtext
+            if thinking:
+                print(f"THINKING EMPTY ({label}): visible fallback to "
+                      "thinking-off once", flush=True)
+                record_error("manager-app", "thinking-empty",
+                             f"{label} thinking call returned empty "
+                             f"content (reasoning_chars={len(rtext)})",
+                             "reasoning consumed budget",
+                             "one thinking-off retry, recorded",
+                             "thinking only researcher/designer, large budget")
+                thinking = False
+                continue
             empty_tries += 1
             last_err = RuntimeError(
                 f"model {MODEL} returned empty content "
@@ -213,8 +240,8 @@ def parse_json_gate(text, required, gate):
     return obj
 
 
-def json_stage(system, user, required, gate, max_tokens=900):
-    text = call_model(system, user, max_tokens)
+def json_stage(system, user, required, gate, max_tokens=900, thinking=False, label=""):
+    text = call_model(system, user, max_tokens, thinking=thinking, label=label)
     try:
         return parse_json_gate(text, required, gate)
     except Exception as e:
@@ -939,7 +966,8 @@ def main():
                 + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else "")
                 + (f"\n\nAttachment summary:\n{attach_summary[:4000]}"
                    if attach_summary else ""),
-                ["name", "goal", "core_feature", "features"], "spec")
+                ["name", "goal", "core_feature", "features"], "spec",
+                max_tokens=12000, thinking=True, label="researcher")
         def do_design():
             return call_model(
                 "You are the designer. Output ONLY a complete static "
@@ -960,14 +988,29 @@ def main():
                 "slider, select, stat value, chart, panel, modal, list. "
                 "These ids become the locked id contract for the builder's "
                 "full file; an element without an id cannot be "
-                "wired up later.",
+                "wired up later. AFTER the HTML, add an HTML comment "
+                "<!-- BUILDER PACKET ... --> with very detailed "
+                "instructions for a builder that does not think: exact "
+                "layout measurements, id list with roles, exact color "
+                "values used, canvas drawing rules for the scene "
+                "(placement grid, no overlap, entity shapes/colors, "
+                "labels), forbidden patterns, edge cases. The builder "
+                "receives it verbatim and only executes.",
                 skill_block + f"Request title: {TITLE}\n\n{BODY[:4000]}"
                 + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""),
-                6000)
+                16000, thinking=True, label="designer")
         with ThreadPoolExecutor(max_workers=2) as ex:
             f_spec, f_mock = ex.submit(do_research), ex.submit(do_design)
             spec = f_spec.result()
             mockup_html = extract_html(f_mock.result())
+        designer_packet = ""
+        _pm = re.search(r"<!--\s*BUILDER PACKET(.*?)-->", mockup_html or "", re.S)
+        if _pm:
+            designer_packet = _pm.group(1).strip()[:6000]
+            mockup_html = mockup_html.replace(_pm.group(0), "")
+        print("designer packet chars:", len(designer_packet),
+              "researcher packet chars:",
+              len(str(spec.get("builder_packet", ""))))
         if mockup_html:
             mockup_html = fix_mockup(mockup_html, spec)
         locked_ids = extract_ids(mockup_html)
@@ -1012,6 +1055,11 @@ def main():
                    "reference only ids that exist in your HTML.\n\n")
                 + FUNCTION_RULE + "\n"
                 + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
+                + "=== BUILDER INSTRUCTION PACKET (verbatim from the "
+                  "thinking researcher+designer; you do not decide, you "
+                  "execute exactly) ===\n"
+                + f"[Researcher packet]\n{spec.get('builder_packet','')}\n\n"
+                + f"[Designer packet]\n{designer_packet}\n\n"
                 + skill_block + f"Lessons:\n{lessons()}\n\n"
                 "Acceptance tests your app must pass in the rendered "
                 f"page: {spec.get('acceptance_tests', [])}\n"
