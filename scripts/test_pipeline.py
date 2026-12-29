@@ -169,3 +169,10 @@ fixed = build.fix_skeleton("<html><head></head><body>x</body></html>",
 assert 'name="viewport"' in fixed and "<title>מעבדת אבולוציה</title>" in fixed
 assert 'dir="rtl"' in fixed
 print("fix-skeleton tests OK")
+dyn = build.assemble_skeleton(
+    skel, "const t=document.createElement('div');t.id='evo-toast';"
+          "document.body.appendChild(t);"
+          "document.getElementById('evo-toast');")
+assert not any("missing element ids" in p for p in
+               build.qa_gate(dyn, spec, build.extract_ids(skel)))
+print("dynamic-id tests OK")
