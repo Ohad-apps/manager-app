@@ -653,6 +653,75 @@ def qa_gate(html, spec, locked_ids=None):
 
 
 
+# --- Two-pass builder (owner 2026-12-29) ---------------------------------
+# Pass 1: builder writes HTML/CSS only, validated (locked ids present,
+# layout screenshot). Pass 2: builder writes JS only against the locked
+# pass-1 HTML + packet + skill; pipeline assembles. Repairs are JS-only
+# unless an HTML defect is proven, then pass-1 repair + fresh JS.
+# Rationale: full-file builds kept inventing ids/functions/syntax errors
+# (living-city runs); splitting structure from logic shrinks each call.
+
+def extract_js(text):
+    m = re.search(r"```(?:js|javascript)?\s*(.*?)```", text or "", re.S | re.I)
+    if m and ("function" in m.group(1) or "document" in m.group(1)
+              or "const " in m.group(1) or "let " in m.group(1)):
+        return m.group(1).strip()
+    t = (text or "").strip()
+    return t if ("function" in t or "document" in t) else ""
+
+
+def strip_scripts(html):
+    html = re.sub(r"<script[^>]*>.*?</script>", "", html or "",
+                  flags=re.S | re.I)
+    return re.sub(r"\son\w+\s*=\s*(\"[^\"]*\"|'[^']*')", "", html,
+                  flags=re.I)
+
+
+def assemble(pass1_html, js_code):
+    base = strip_scripts(pass1_html)
+    script = "<script>\n" + (js_code or "") + "\n</script>"
+    if "</body>" in base.lower():
+        i = base.lower().rfind("</body>")
+        return base[:i] + script + base[i:]
+    return base + script
+
+
+def pass1_problems(html, spec, locked_ids):
+    problems = []
+    if re.search(r"<script[^>]*>\s*\S", html or "", re.I):
+        problems.append("pass1 HTML contains JavaScript logic; "
+                        "pass 1 is HTML/CSS only, no <script> content")
+    if re.search(r"\son\w+\s*=", html or "", re.I):
+        problems.append("pass1 HTML contains inline event handlers; "
+                        "wiring belongs to pass 2 JS")
+    ids = set(extract_ids(html))
+    missing = [i for i in (locked_ids or []) if i not in ids]
+    if missing:
+        problems.append(f"pass1 HTML missing locked mockup ids: {missing}; "
+                        "every locked id must exist as an element")
+    for prob in qa_gate(strip_scripts(html), spec, locked_ids):
+        if "missing element ids" in prob or "undefined functions" in prob \
+                or "syntax" in prob:
+            continue  # JS-side gates, not pass 1
+        problems.append(prob)
+    return problems
+
+
+HTML_DEFECT_MARKERS = (
+    "pass1 HTML", "duplicate element ids", "missing viewport",
+    "missing <title>", "dir=rtl", "identity:", "incomplete HTML",
+    "no control visible", "below the fold", "none could be clicked",
+    "no interactive element", "file too small")
+
+
+def html_defect(problems):
+    """True only when a defect is proven to live in the HTML/CSS, so a
+    repair may touch pass 1. Everything else repairs JS only."""
+    return any(any(m in prob for m in HTML_DEFECT_MARKERS)
+               for prob in (problems or []))
+
+
+
 VISUAL_MIN_SCORE = 6
 
 
@@ -987,8 +1056,8 @@ def main():
                 "the request is Hebrew, <title> and viewport meta. "
                 "NO JavaScript at all. Restrained colors, no "
                 "gradients/glow, no generic AI-slop cards. This mockup is "
-                "the visual reference target: the builder writes the "
-                "complete HTML/CSS/JS file to match it. Make "
+                "the visual reference target: the builder writes HTML/CSS (pass 1) then JS "
+                "(pass 2) to match it. Make "
                 "it look like a finished polished product with sample "
                 "values everywhere. Canvas elements get explicit CSS "
                 "width/height. Canvas must never overlay controls: "
@@ -1044,121 +1113,180 @@ def main():
             mockup_html = ""
             mark("designer", "failed", "מוקאפ לא תקין, הבונה בלי מוקאפ")
 
-        # No skeleton (owner decision 2026-12-29): designer mockup is a
-        # visual reference only; builder writes the complete HTML/CSS/JS.
-        # All gates stay: locked id contract, function/syntax gates,
-        # runtime + interaction + pixel checks, visual judge vs mockup.
-        mark("lead", "working", "בונה קובץ מלא לפי מוקאפ")
-        html, problems = "", ["not built yet"]
-        defect_history = []  # RubSE: selected targets, avoid repeats
-        visual_verdict, visual_skipped, visual_repairs = {}, False, 0
-        for attempt in range(3):  # initial + max 2 bounded repairs
+        # Two-pass builder (owner 2026-12-29): pass 1 HTML/CSS only,
+        # validated; pass 2 JS only against locked pass-1 HTML; the
+        # pipeline assembles. Repairs JS-only unless HTML defect proven.
+        packet_block = (
+            "=== BUILDER INSTRUCTION PACKET (verbatim from the thinking "
+            "researcher+designer; you do not decide, you execute "
+            "exactly) ===\n"
+            f"[Researcher packet]\n{spec.get('builder_packet','')}\n\n"
+            f"[Designer packet]\n{designer_packet}\n\n")
+        mockup_img = None
+        if mockup_shot and Path(mockup_shot).exists():
+            mockup_img = ["data:image/png;base64," + base64.b64encode(
+                Path(mockup_shot).read_bytes()).decode()]
+
+        def call_pass1(instruction, images):
             prompt = (
-                "Build a complete single-file web app: full HTML, CSS "
-                "and JavaScript in ONE file, matching the designer "
-                "mockup reference (layout, colors, typography, ids).\n\n"
-                f"Canonical spec JSON:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
-                + (f"Designer mockup HTML (reference target, match it, "
-                   f"then add real JS):\n{mockup_html[:7000]}\n\n"
+                "PASS 1 of 2: write ONLY the HTML/CSS structure of this "
+                "single-file web app. NO JavaScript at all: no <script> "
+                "content, no inline onclick/handlers. Pass 2 adds all "
+                "JS later against your locked HTML.\n"
+                "Match the designer mockup reference (layout, colors, "
+                "typography). Realistic sample content everywhere, "
+                "mobile-first, Hebrew RTL if language=he, <title> and "
+                "viewport meta. Canvas elements get explicit CSS "
+                "width/height and never overlay controls (panels "
+                "position relative + z-index above canvas). Controls "
+                "visible in the mobile first viewport.\n"
+                + (ID_RULE + f"Locked ids, EVERY one must exist as an "
+                   f"element in your HTML: {locked_ids}\n\n"
+                   if locked_ids else
+                   "Give every canvas/button/slider/stat/panel a unique "
+                   "descriptive camelCase id.\n\n")
+                + f"Canonical spec JSON:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
+                + (f"Designer mockup HTML (reference target):\n{mockup_html[:7000]}\n\n"
                    if mockup_html else "")
-                + (ID_RULE + f"Locked ids: {locked_ids}\n\n" if locked_ids else
-                   "Define every element id in the HTML first, then "
-                   "reference only ids that exist in your HTML.\n\n")
+                + packet_block + skill_block
+                + f"Lessons:\n{lessons()}\n\n"
+                + instruction
+                + "\nOutput ONLY the complete HTML/CSS file in a code "
+                  "block, no explanation, no JavaScript."
+                + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""))
+            text = call_model(
+                "You are the lead builder, pass 1: structure and style only.",
+                prompt, 6000, images=images, max_http_retries=2)
+            return fix_mockup(continue_html(extract_html(text)), spec)
+
+        def call_pass2(instruction):
+            prompt = (
+                "PASS 2 of 2: write ONLY the JavaScript for this app. "
+                "The HTML/CSS below is LOCKED pass-1 output: do not "
+                "rewrite it, do not output HTML. Your JS is inserted "
+                "into it by the pipeline before </body>.\n\n"
+                f"LOCKED HTML:\n{pass1_html[:9000]}\n\n"
+                + (ID_RULE + f"Locked ids: {locked_ids}\n\n" if locked_ids else "")
                 + FUNCTION_RULE + "\n"
+                + f"Canonical spec JSON:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
                 + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
-                + "=== BUILDER INSTRUCTION PACKET (verbatim from the "
-                  "thinking researcher+designer; you do not decide, you "
-                  "execute exactly) ===\n"
-                + f"[Researcher packet]\n{spec.get('builder_packet','')}\n\n"
-                + f"[Designer packet]\n{designer_packet}\n\n"
-                + skill_block + f"Lessons:\n{lessons()}\n\n"
+                + packet_block + skill_block
+                + f"Lessons:\n{lessons()}\n\n"
                 "Acceptance tests your app must pass in the rendered "
                 f"page: {spec.get('acceptance_tests', [])}\n"
                 "Implement in this order, one section per step with a "
-                "short comment header in the JS: 1) state+config "
-                "2) element refs 3) core simulation/logic 4) rendering "
-                "5) controls wiring 6) stats/panels update 7) init+loop. "
-                "Rules: one self-contained HTML file, inline CSS/JS, "
-                "mobile-first, real functionality not a mockup, Hebrew "
-                "RTL if language=he, wire EVERY control, update every "
-                "stat/panel id with live values, animation via "
-                "requestAnimationFrame, canvas sized to its element "
-                "(set canvas.width/height from clientWidth/clientHeight), "
-                "handle resize, canvas never overlays controls. "
-                "External data: keyless APIs only, never invent data or "
-                "API endpoints; if an external call fails show "
-                "sample/offline data and finish. Output ONLY the "
-                "complete HTML in a code block, no explanation."
-                + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else ""))
-            if existing_html and attempt == 0:
-                prompt += ("\n\nUPDATE/REPAIR pinned to the existing app "
-                           "in this repo: same identity, smallest diff "
-                           "that satisfies the request, never replace it "
-                           "with an unrelated app. Current index.html:\n"
-                           f"{existing_html[:9000]}")
-            if problems and attempt == 1:
-                prompt += ("\n\n" + ID_RULE + FUNCTION_RULE
-                           + f"Locked ids: {locked_ids}\n"
-                           "REPAIR ROUND: one prioritized focused fix. "
-                           "Fix the FIRST/most important problem below, "
-                           "keep everything else working, do not redesign. "
-                           "Your returned file MUST differ from the "
-                           "previous one; unchanged code is a failure. "
-                           "Start the JS with one // DIAGNOSIS: comment "
-                           "naming the root cause, then the fix. Return "
-                           "the COMPLETE corrected HTML file. "
-                           f"Problems in priority order: {problems}\n"
-                           f"Already-targeted defects, do not repeat or "
-                           f"regress: {defect_history}\n"
-                           f"Previous HTML:\n{html[:9000]}")
-            elif problems and attempt == 2:
-                prompt += ("\n\n" + ID_RULE + FUNCTION_RULE
-                           + f"Locked ids: {locked_ids}\n"
-                           "FRESH ATTEMPT: previous file failed twice and "
-                           "is deliberately NOT shown. Write the complete "
-                           "file from scratch, simpler than you think: "
-                           "fewer features done correctly beats many "
-                           "broken. Avoid these exact failures: "
-                           f"{defect_history + problems}")
-            mockup_img = None
-            if mockup_shot and Path(mockup_shot).exists():
-                mockup_img = ["data:image/png;base64," + base64.b64encode(
-                    Path(mockup_shot).read_bytes()).decode()]
-            def build_once(images):
-                text = call_model(
-                    "You are the lead builder. You write the whole core yourself.",
-                    prompt, 7000, images=images, max_http_retries=2)
-                return continue_html(extract_html(text))
-            try:
-                html = build_once(mockup_img)
-            except RuntimeError as e:
-                if not (mockup_img and "503" in str(e)):
-                    raise
-                print("builder image 503; retrying text-only:", e)
-                mark("lead", "working", "503 על תמונת מוקאפ, בונה בלי תמונה")
-                html = build_once(None)
+                "short comment header: 1) state+config 2) element refs "
+                "3) core simulation/logic 4) rendering 5) controls "
+                "wiring 6) stats/panels update 7) init+loop. Wire EVERY "
+                "control, update every stat/panel id with live values, "
+                "animation via requestAnimationFrame, canvas sized from "
+                "clientWidth/clientHeight, handle resize. External "
+                "data: keyless APIs only, never invent data/endpoints; "
+                "on failure show sample/offline data and finish.\n"
+                + instruction
+                + "\nOutput ONLY JavaScript in a ```js code block, no "
+                  "HTML, no explanation."
+                + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""))
+            text = call_model(
+                "You are the lead builder, pass 2: JavaScript only, "
+                "against locked HTML.", prompt, 7000, max_http_retries=2)
+            return extract_js(text)
+
+        pass1_html, js_code, html = "", "", ""
+        problems = ["not built yet"]
+        defect_history = []
+        visual_verdict, visual_skipped, visual_repairs = {}, False, 0
+        for attempt in range(3):  # initial + max 2 bounded repairs
+            need_html = attempt == 0 or html_defect(problems)
+            if need_html:
+                mark("lead", "working",
+                     "מעבר 1: HTML/CSS בלבד" if attempt == 0
+                     else "תיקון מעבר 1: פגם HTML מוכח")
+                if attempt == 0:
+                    instr = "Build the complete structure now."
+                    if existing_html:
+                        instr += ("\nUPDATE pinned to the existing app: "
+                                  "same identity, keep its structure/ids, "
+                                  "smallest HTML/CSS change that satisfies "
+                                  "the request. Current index.html (its JS "
+                                  "is replaced in pass 2):\n"
+                                  f"{strip_scripts(existing_html)[:9000]}")
+                else:
+                    instr = ("PASS-1 REPAIR: fix ONLY these proven HTML/CSS "
+                             f"defects, keep every locked id and the rest "
+                             f"of the layout: {problems}\n"
+                             f"Previous pass-1 HTML:\n{pass1_html[:9000]}")
+                try:
+                    pass1_html = call_pass1(instr, mockup_img)
+                except RuntimeError as e:
+                    if not (mockup_img and "503" in str(e)):
+                        raise
+                    print("pass1 image 503; retrying text-only:", e)
+                    mark("lead", "working", "503 על תמונת מוקאפ, מעבר 1 בלי תמונה")
+                    pass1_html = call_pass1(instr, None)
+                p1 = pass1_problems(pass1_html, spec, locked_ids)
+                if p1:  # one focused pass-1 repair before spending pass 2
+                    print("pass1 validation failed:", p1)
+                    pass1_html = call_pass1(
+                        "PASS-1 REPAIR: fix ONLY these validation defects, "
+                        f"keep every locked id: {p1}\n"
+                        f"Previous pass-1 HTML:\n{pass1_html[:9000]}", None)
+                    p1 = pass1_problems(pass1_html, spec, locked_ids)
+                cand = ROOT / "build-output" / "screenshots"
+                cand.mkdir(parents=True, exist_ok=True)
+                (cand / "pass1.html").write_text(pass1_html)
+                if not p1:
+                    try:  # layout validation screenshot (no JS yet)
+                        shots, _, _ = screenshot_html(pass1_html, cand)
+                        shots[0].rename(cand / "pass1-iphone.png")
+                        shots[1].rename(cand / "pass1-desktop.png")
+                        print("pass1 layout screenshot OK, ids:",
+                              extract_ids(pass1_html))
+                    except Exception as e:
+                        print("pass1 screenshot failed (noted):", e)
+                if p1:
+                    problems = p1
+                    defect_history.append(problems[0][:160])
+                    mark("tester", "failed", "; ".join(problems)[:80])
+                    mark("lead", "working", f"תיקון {attempt + 1}")
+                    continue
+            mark("lead", "working", "מעבר 2: JS בלבד מול HTML נעול")
+            if attempt == 0 or need_html:
+                js_instr = "Write the complete JavaScript now."
+            elif attempt == 1:
+                js_instr = ("JS REPAIR ROUND: one prioritized focused fix. "
+                            "Fix the FIRST/most important problem, keep "
+                            "everything else working. Returned JS MUST "
+                            "differ; start with one // DIAGNOSIS: comment "
+                            "naming the root cause. Problems in priority "
+                            f"order: {problems}\nAlready-targeted defects, "
+                            f"do not repeat/regress: {defect_history}\n"
+                            f"Previous JS:\n{js_code[:9000]}")
+            else:
+                js_instr = ("FRESH JS ATTEMPT: previous JS failed twice "
+                            "and is deliberately NOT shown. Simpler than "
+                            "you think: fewer features done correctly "
+                            "beats many broken. Avoid these exact "
+                            f"failures: {defect_history + problems}")
+            js_code = call_pass2(js_instr)
+            html = assemble(pass1_html, js_code)
             mark("tester", "working", f"בדיקה {attempt + 1} מכנית, אז ויזואלית")
-            # Mechanical/static QA FIRST (ids, undefined functions, ...).
-            # Screenshot only when it passes: no point rendering, judging
-            # or spending vision quota on code that statically cannot run.
-            # Candidate always saved as artifact for diagnosis, even
-            # when QA fails (publish only uses it on BUILD OK).
             cand = ROOT / "build-output" / "screenshots"
             cand.mkdir(parents=True, exist_ok=True)
             (cand / "candidate.html").write_text(html)
+            (cand / "candidate.js").write_text(js_code)
             problems = qa_gate(html, spec, locked_ids)
+            if not js_code.strip():
+                problems = ["pass 2 returned no JavaScript"] + problems
             shot_paths, console_errors = [], []
             if not problems:
                 try:
                     shot_paths, console_errors, interact_problems = \
-                        screenshot_html(
-                            html, ROOT / "build-output" / "screenshots",
-                            interact=True)
+                        screenshot_html(html, cand, interact=True)
                     problems = problems + interact_problems
                 except Exception as e:
                     shot_paths, console_errors = [], [f"screenshot failed: {e}"]
                     print("screenshot capture failed:", e)
-            # Runtime crash in the rendered page = QA failure, judge or not.
             js_errors = [e for e in console_errors
                          if "favicon" not in e.lower()]
             if js_errors:
@@ -1175,8 +1303,6 @@ def main():
                     if problems:
                         visual_repairs += 1
                 except Exception as e:
-                    # Vision 503 after one retry: SKIPPED, visible, never
-                    # claimed passed. Mechanical result stands.
                     visual_skipped = True
                     visual_verdict = {"skipped": str(e)[:200]}
                     problems = []
@@ -1228,7 +1354,7 @@ def main():
              "existing_app": bool(existing_html), "critic_skipped": critic_skipped,
              "visual_qa": visual_verdict, "visual_skipped": visual_skipped,
              "visual_repairs": visual_repairs, "locked_ids": locked_ids,
-             "mockup_reference": True, "skills": skill_names,
+             "mockup_reference": True, "builder_two_pass": True, "skills": skill_names,
              "agent_results": results, "requests": REQUESTS["count"],
              "spec": json.dumps(spec, ensure_ascii=False, indent=1),
              "design": json.dumps(design, ensure_ascii=False, indent=1),
