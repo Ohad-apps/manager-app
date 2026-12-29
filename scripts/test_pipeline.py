@@ -176,10 +176,12 @@ dyn = full.replace('</body>',
 assert not any("missing element ids" in p for p in
                build.qa_gate(dyn, spec, locked))
 print("dynamic-id tests OK")
-# Publish policy: judge skipped holds new repos too (source check)
+# Publish policy (owner 2026-12-29 evening): judge skipped (503) =
+# publish anyway, marked unjudged; never reported as passed.
 pub = (Path(__file__).resolve().parent / "publish.py").read_text()
-assert "ALLOW_UNJUDGED_PUBLISH" in pub
-assert "existing_app" not in pub.split("unjudged_approved")[1].split("html =")[0]
+assert "publish held" not in pub
+assert "skipped-503-unjudged" in pub
+assert "update_gallery(dest, task, is_apk, unjudged)" in pub
 print("unjudged-publish policy tests OK")
 
 # Two-pass builder (owner 2026-12-29): pass1 HTML/CSS only validated,
