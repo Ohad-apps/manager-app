@@ -13,8 +13,8 @@
    "note": "מוקאפ מוכן ומצולם"
   },
   "lead": {
-   "state": "working",
-   "note": "תיקון 3"
+   "state": "failed",
+   "note": "QA gate failed after repairs: canvas #popChart is blank/near-empty (0 colors aft"
   },
   "tester": {
    "state": "failed",
