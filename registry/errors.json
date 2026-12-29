@@ -318,6 +318,28 @@
    "check": "visual-skipped flag; screenshots in artifacts",
    "count": 2,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-030",
+   "project": "manager-app/evolution-lab",
+   "category": "qa",
+   "error": "QA gate: controls exist but none could be clicked (canvas/overlay likely covers them); fix z-index/pointer-events so panels sit above the canvas",
+   "cause": "builder output failed mechanical/identity QA",
+   "fix": "bounded repairs exhausted, visible stop",
+   "check": "identity + mechanical QA gate before publish",
+   "count": 1,
+   "date": "2026-12-29"
+  },
+  {
+   "id": "E-031",
+   "project": "manager-app/evolution-lab",
+   "category": "pipeline",
+   "error": "QA gate failed after repairs: controls exist but none could be clicked (canvas/overlay likely covers them); fix z-index/pointer-events so panels sit above the canvas",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
