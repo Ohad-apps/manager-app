@@ -12,10 +12,11 @@
   {
    "name": "evolution-lab",
    "he": "מעבדת אבולוציה",
-   "desc": "יצורים צבעוניים עם מוח קטן, תורשה ומוטציות, טורפים וגרפים חיים.",
+   "desc": "יצורים צבעוניים עם מוח קטן, תורשה ומוטציות, טורפים וגרפים חיים. (פורסם בלי שיפוט ויזואלי: שופט NVIDIA החזיר 503, באישור הבעלים)",
    "type": "site",
    "repo": "evolution-lab",
-   "site": "https://ohad-apps.github.io/evolution-lab/"
+   "site": "https://ohad-apps.github.io/evolution-lab/",
+   "visual_judge": "skipped-503-unjudged"
   },
   {
    "desc": "פלטפורמה שבה מודל חיצוני בונה אפליקציות מ־issues.",
