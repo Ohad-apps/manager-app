@@ -737,7 +737,7 @@ def screenshot_html(html, out_dir, interact=False):
                             try:
                                 label = (b.inner_text(timeout=500) or "").strip()
                             except Exception:
-                                label = 
+                                label = ""
                             if any(s in label.lower() for s in SKIP_CLICK):
                                 continue
                             if not b.is_visible():
