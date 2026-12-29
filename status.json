@@ -29,7 +29,7 @@
   },
   "lead": {
    "state": "working",
-   "note": "תיקון 1"
+   "note": "תיקון מעבר 1: פגם HTML מוכח"
   },
   "tester": {
    "state": "failed",
