@@ -11,6 +11,10 @@ on:
         description: Optional extra emphasis for this rerun (e.g. UI/UX)
         required: false
         default: ''
+      allow_unjudged_publish:
+        description: One-time owner approval to publish if visual judge is skipped
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -114,4 +118,5 @@ jobs:
           ISSUE_NUMBER: ${{ needs.resolve.outputs.number }}
           ISSUE_TITLE: ${{ needs.resolve.outputs.title }}
           ISSUE_BODY: ${{ needs.resolve.outputs.body }}
+          ALLOW_UNJUDGED_PUBLISH: ${{ inputs.allow_unjudged_publish }}
         run: python3 scripts/publish.py
