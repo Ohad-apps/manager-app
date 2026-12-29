@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-29 08:56 UTC",
+ "updated": "2026-12-29 08:57 UTC",
  "issue": 1,
  "task": "בנה מעבדת אבולוציה בעברית RTL. מאות יצורים צבעוניים שוחים במסך, כל אחד עם מוח קט",
- "requests": 13,
+ "requests": 15,
  "agents": {
   "researcher": {
    "state": "done",
@@ -17,8 +17,8 @@
    "note": "503 על תמונת מוקאפ, בונה בלי תמונה"
   },
   "tester": {
-   "state": "failed",
-   "note": "runtime JS errors in rendered page: ['inspectorClose is not defined', 'inspector"
+   "state": "working",
+   "note": "בדיקה 3 מכנית + ויזואלית"
   },
   "critic": {
    "state": "idle",
