@@ -67,3 +67,13 @@ with spec/design intent; score <6 or critical defects (overlap, clipped,
 blank, unreadable) return concrete defects to the builder inside the
 existing max-2 repairs. Vision 503 after one retry = SKIPPED in status
 and meta, never claimed passed. Screenshots saved as workflow artifacts.
+
+## Locked element ids from the designer mockup (qa-missing-ids)
+evolution-lab 2026-12-29 (run 52463037169): builder JS referenced 15 ids
+absent from its own HTML; two repairs never closed the gap, visual judge
+never ran. Fix: designer mockup must give every canvas/button/slider/stat/
+panel a unique id; pipeline extracts that canonical list and locks it.
+Builder and repair prompts: JS uses only locked ids; a new element is
+allowed only when added to the HTML in the same output. Mechanical QA
+fails immediately naming the exact missing ids (getElementById and
+querySelector('#x')), and duplicate ids fail too.
