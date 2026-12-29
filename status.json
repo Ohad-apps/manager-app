@@ -17,8 +17,8 @@
    "note": "תיקון 2"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 3 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "canvas #popChart is blank/near-empty (0 colors after load + clicks); the main vi"
   },
   "critic": {
    "state": "idle",
