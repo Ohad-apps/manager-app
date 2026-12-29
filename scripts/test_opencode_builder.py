@@ -25,11 +25,13 @@ perm = cfg["permission"]
 assert perm["edit"]["*"] == "deny"
 for name in ocb.ALLOWED_FILES:
     assert perm["edit"][name] == "allow", name
+    assert perm["edit"]["*/" + name] == "allow", name
 assert perm["bash"]["*"] == "deny"
 assert perm["bash"]["node --check app.js"] == "allow"
 assert perm["external_directory"] == "deny"
 assert perm["webfetch"] == "deny" and perm["task"] == "deny"
 assert cfg["agent"]["build"]["steps"] == 12
+assert perm["read"]["*/context/*"] == "allow"
 
 # Env scrub: even with GitHub tokens in the parent env, none pass.
 os.environ["GITHUB_TOKEN"] = "x"
