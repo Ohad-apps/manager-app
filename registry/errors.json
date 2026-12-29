@@ -274,6 +274,28 @@
    "check": "undefined_function_calls dry tests: defined passes, undefined fails exact, builtin/method/handler/string-noise pass; no false positives on live evolution-lab HTML",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-026",
+   "project": "manager-app/evolution-lab",
+   "category": "qa",
+   "error": "QA gate: JS calls undefined functions (not defined anywhere in the file): ['background', 'beginShape', 'drawGraph', 'endShape', 'fill', 'loop', 'map', 'noFill', 'noLoop', 'noStroke', 'strok",
+   "cause": "builder output failed mechanical/identity QA",
+   "fix": "bounded repairs exhausted, visible stop",
+   "check": "identity + mechanical QA gate before publish",
+   "count": 1,
+   "date": "2026-12-29"
+  },
+  {
+   "id": "E-027",
+   "project": "manager-app/evolution-lab",
+   "category": "pipeline",
+   "error": "QA gate failed after repairs: JS calls undefined functions (not defined anywhere in the file): ['background', 'beginShape', 'drawGraph', 'endShape', 'fill', 'loop', 'map', 'noFill', 'noLoop', 'noStrok",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
