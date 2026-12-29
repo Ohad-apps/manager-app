@@ -112,12 +112,21 @@ def validate_plan(plan, explicit=None):
         # Clean path alone is ~6 calls; repairs/retries are normal.
         problems.append("estimated_requests below floor 10: clean path "
                         "is ~6 calls before any repair or retry")
-    blob = " ".join([str(plan.get("rationale",""))] +
-                    [str(x) for x in plan.get("implementation_order",[])])
-    for bad in ("style.css","app.js","index.js","main.js","separate file","multiple files"):
-        if bad in blob.lower():
-            problems.append(f"plan leaks multi-file assumption ({bad}); "
-                            "pipeline output is a single HTML file")
+    # Only implementation steps can leak a multi-file assumption.
+    # Rationale/risks often name style.css/app.js to say they will NOT
+    # be used (live false positive, run 52565433899); negated steps too.
+    neg = ("no ", "not ", "never", "without", "single-file",
+           "single html", "embedded", "inline")
+    for step in plan.get("implementation_order", []):
+        low = str(step).lower()
+        if any(n in low for n in neg):
+            continue
+        for bad in ("style.css", "app.js", "index.js", "main.js",
+                    "separate file", "multiple files"):
+            if bad in low:
+                problems.append(
+                    f"plan leaks multi-file assumption ({bad}); "
+                    "pipeline output is a single HTML file")
     if not isinstance(plan["rationale"], str) or \
             len(plan["rationale"].strip()) < 10:
         problems.append("rationale must be a short explanation string")
