@@ -26,9 +26,18 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from destination import parse_destination, describe, resolve_effective
 import attachments as att
 import orchestrator as orch
+import apk as apkmod
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = os.environ.get("MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
+# Vision judge models (owner 2026-12-29: judge can be Nemotron 3.5 Super).
+# Exact IDs probed against NVIDIA /models: the only 3.5 Super is the VL
+# below; fallback is Nano Omni (multimodal). Fallback is VISIBLE in log,
+# verdict and meta - never silent. All fail = skipped = publish held.
+JUDGE_MODELS = [m.strip() for m in os.environ.get(
+    "JUDGE_MODELS",
+    "nvidia/nemotron-3.5-super-vl-120b-a12b,"
+    "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning").split(",") if m.strip()]
 API_KEY = os.environ.get("NVIDIA_API_KEY", "")
 GH_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 REPO = os.environ.get("GITHUB_REPOSITORY", "Ohad-apps/manager-app")
@@ -167,7 +176,7 @@ def _pace(label=""):
           flush=True)
 
 
-def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, thinking=False, label=""):
+def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, thinking=False, label="", model=None):
     """Streaming call. Thinking OFF by default (reasoning ate tiny budgets
     and returned empty content, run 52367831876). Owner 2026-12-29:
     researcher + designer get HIGH thinking with a large budget; builder
@@ -182,7 +191,7 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, th
     last_err = None
     empty_tries = 0
     for attempt in range(max_http_retries):
-        payload = {"model": MODEL, "temperature": 0.4, "max_tokens": budget,
+        payload = {"model": model or MODEL, "temperature": 0.4, "max_tokens": budget,
                    "stream": True,
                    "chat_template_kwargs": {"enable_thinking": bool(thinking)},
                    "messages": [{"role": "system", "content": system},
@@ -257,7 +266,7 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, th
                 continue
             empty_tries += 1
             last_err = RuntimeError(
-                f"model {MODEL} returned empty content "
+                f"model {model or MODEL} returned empty content "
                 f"(finish={finish}, reasoning_chars={len(rtext)}, "
                 f"max_tokens={budget}, empty_try={empty_tries}/3)")
             print("EMPTY CONTENT, retrying:", last_err, flush=True)
@@ -738,6 +747,57 @@ def assemble(pass1_html, js_code):
 
 
 
+def split_files(pass1_html, js_code):
+    """Multi-file output contract (owner 2026-12-29, more complex apps):
+    index.html + style.css + app.js, deterministically split from the
+    two-pass output. CSS is extracted from <style> blocks, JS is pass 2.
+    Gates/screenshot run on the assembled inline version (same code);
+    publish ships the three files. Contract: index.html links style.css
+    in <head> and loads app.js before </body>; no inline <style>/<script>
+    logic remains. Returns dict filename->content."""
+    css_parts = re.findall(r"<style[^>]*>(.*?)</style>", pass1_html or "",
+                           re.S | re.I)
+    css = "\n\n".join(c.strip() for c in css_parts).strip() + "\n"
+    index = re.sub(r"<style[^>]*>.*?</style>", "", pass1_html or "",
+                   flags=re.S | re.I)
+    index = strip_scripts(index)
+    link = '<link rel="stylesheet" href="style.css">'
+    if "</head>" in index.lower():
+        i = index.lower().find("</head>")
+        index = index[:i] + link + "\n" + index[i:]
+    else:
+        index = link + "\n" + index
+    script = '<script src="app.js"></script>'
+    if "</body>" in index.lower():
+        i = index.lower().rfind("</body>")
+        index = index[:i] + script + "\n" + index[i:]
+    else:
+        index = index + "\n" + script + "\n"
+    return {"index.html": index, "style.css": css,
+            "app.js": (js_code or "").strip() + "\n"}
+
+
+def multifile_problems(files):
+    """Per-file contract gates for the split output."""
+    problems = []
+    idx, css, js = files.get("index.html",""), files.get("style.css",""), files.get("app.js","")
+    if 'href="style.css"' not in idx:
+        problems.append("index.html does not link style.css")
+    if 'src="app.js"' not in idx:
+        problems.append("index.html does not load app.js")
+    if re.search(r"<style[^>]*>\s*\S", idx, re.I):
+        problems.append("index.html still contains inline <style> logic")
+    if re.search(r"<script(?![^>]*src=)[^>]*>\s*\S", idx, re.I):
+        problems.append("index.html still contains inline <script> logic")
+    if len(css.strip()) < 20:
+        problems.append("style.css is empty/too small (CSS lost in split?)")
+    if css.count("{") != css.count("}"):
+        problems.append("style.css unbalanced braces")
+    if len(js.strip()) < 50:
+        problems.append("app.js is empty/too small")
+    return problems
+
+
 def js_incomplete(js):
     """Truncated JS detection: unbalanced brackets in code (strings and
     comments stripped). Pass-2 JS hit the token budget mid-file in
@@ -1204,16 +1264,22 @@ def visual_judge(spec, design, shot_paths, console_errors, mockup_path=None):
         "below 6 = broken/ugly, must repair. "
         "Empty defects list only if it truly looks good.")
     attempts, text, last_err = [], None, None
-    for vi, (max_width, quality) in enumerate(JUDGE_IMAGE_VARIANTS):
+    judge_model_used = None
+    # Primary 3.5 Super VL full ladder; fallback model gets the largest
+    # variant only (bounded requests). Every switch is logged + recorded.
+    model_variants = [(JUDGE_MODELS[0], v) for v in JUDGE_IMAGE_VARIANTS] + \
+        [(m, JUDGE_IMAGE_VARIANTS[0]) for m in JUDGE_MODELS[1:]]
+    for vi, (judge_model, (max_width, quality)) in enumerate(model_variants):
         images, infos = [], []
         for p in all_paths:
             uri, info = judge_image_data_uri(p, max_width, quality)
             images.append(uri)
             infos.append(info)
         total = sum(i["bytes"] for i in infos)
-        attempts.append({"max_width": max_width, "quality": quality,
-                         "total_bytes": total})
-        print(f"visual judge variant {vi + 1}/{len(JUDGE_IMAGE_VARIANTS)}: "
+        attempts.append({"model": judge_model, "max_width": max_width,
+                         "quality": quality, "total_bytes": total})
+        print(f"visual judge variant {vi + 1}/{len(model_variants)} "
+              f"model={judge_model}: "
               f"max_width={max_width} quality={quality} "
               f"total_bytes={total} images=" + ", ".join(
                   f"{Path(i['path']).name}:{i['format']} "
@@ -1234,7 +1300,12 @@ def visual_judge(spec, design, shot_paths, console_errors, mockup_path=None):
                 "You are the visual QA tester and critic. You look "
                 "at real screenshots and judge the rendered result, "
                 "not code. You advise and gate on looks/spec match.",
-                variant_prompt, 700, images=images, max_http_retries=1)
+                variant_prompt, 700, images=images, max_http_retries=1,
+                label="visual-judge", model=judge_model)
+            judge_model_used = judge_model
+            if judge_model != JUDGE_MODELS[0]:
+                print(f"VISUAL JUDGE FALLBACK USED (visible, not silent): "
+                      f"{judge_model} after {JUDGE_MODELS[0]} failed")
             break
         except Exception as e:
             last_err = e
@@ -1245,17 +1316,17 @@ def visual_judge(spec, design, shot_paths, console_errors, mockup_path=None):
                     "visual judge 503 and JPEG shrink unavailable "
                     f"(PNG fallback, {total} bytes); not retrying the "
                     f"same payload: {e}") from e
-            if vi == len(JUDGE_IMAGE_VARIANTS) - 1:
+            if vi == len(model_variants) - 1:
                 raise RuntimeError(
-                    "visual judge 503 (safety screening suspected) on "
-                    "all image variants " + ", ".join(
-                        f"{a['max_width']}px/q{a['quality']}"
+                    "visual judge failed on all models/variants " + ", ".join(
+                        f"{a['model']} {a['max_width']}px/q{a['quality']}"
                         f"={a['total_bytes']}B" for a in attempts)
                     + f"; last error: {e}") from e
-            nxt = JUDGE_IMAGE_VARIANTS[vi + 1]
-            print(f"visual judge 503 (safety screening suspected) at "
+            nxt_model, nxt = model_variants[vi + 1]
+            print(f"visual judge 503 at {judge_model} "
                   f"{max_width}px/q{quality} ({total}B); retrying "
-                  f"smaller JPEG {nxt[0]}px/q{nxt[1]}", flush=True)
+                  f"{nxt_model} {nxt[0]}px/q{nxt[1]} (visible fallback)",
+                  flush=True)
     if text is None:  # ladder exhausted without raising (defensive)
         raise last_err or RuntimeError("visual judge produced no text")
     m = re.search(r"\{.*\}", text or "", re.S)
@@ -1269,7 +1340,9 @@ def visual_judge(spec, design, shot_paths, console_errors, mockup_path=None):
                "console_errors": console_errors[:5],
                "screenshots": [str(p) for p in shot_paths],
                "image_variant": attempts[-1],
-               "image_attempts": attempts}
+               "image_attempts": attempts,
+               "judge_model": judge_model_used,
+               "judge_fallback_used": judge_model_used != JUDGE_MODELS[0]}
     problems = []
     if score < VISUAL_MIN_SCORE:
         problems.append(f"visual QA score {score}/10 below {VISUAL_MIN_SCORE}: "
@@ -1380,10 +1453,13 @@ def main():
             '"rationale": str}. '
             "web = website/web app (fully supported). game-web = "
             "browser canvas game (supported, web pipeline). "
-            "android-apk/rust/godot = native/other stacks (NOT yet "
-            "supported; say so, never relabel as web). unknown = you "
+            "android-apk = native Android app, supported ONLY when the "
+            "issue explicitly says Type: android-apk. rust/godot = "
+            "NOT yet supported; say so, never relabel as web. unknown = you "
             "cannot classify confidently. A request that merely runs "
             "in a browser on a phone/tablet is web, not android-apk. "
+            "Web output contract: index.html + style.css + app.js "
+            "(multi-file, no bundler/framework). "
             "estimated_requests: model calls for the whole build, "
             "typically 6-15. No code, no prose outside the JSON.")
         plan_user = (f"Request title: {TITLE}\nDestination: "
@@ -1425,9 +1501,9 @@ def main():
         plan_path.write_text(json.dumps(
             {"issue": int(ISSUE) if ISSUE.isdigit() else None,
              "task": task, "recorded": now(), "plan": plan,
-             "pipeline": orch.pipeline_for(plan["project_type"])},
+             "pipeline": orch.pipeline_for(plan["project_type"], explicit)},
             ensure_ascii=False, indent=1))
-        if orch.pipeline_for(plan["project_type"]) is None:
+        if orch.pipeline_for(plan["project_type"], explicit) is None:
             comment(orch.stub_comment(plan))
             mark("researcher", "failed",
                  f"סוג {plan['project_type']}: stub, ממתין לאוהד")
@@ -1444,6 +1520,84 @@ def main():
                f"plan recorded {plan['project_type']} issue #{ISSUE}")
         mark("researcher", "working",
              f"תוכנית: {plan['project_type']}, קורא קבצים מצורפים")
+
+        if plan["project_type"] == "android-apk":
+            # Explicit Type: android-apk only (pipeline_for gated it).
+            mark("researcher", "working", "מפרט APK")
+            spec = json_stage(
+                "You are the researcher for a native Android app. Output "
+                'ONLY JSON: {"name": str, "goal": str, "core_feature": str, '
+                '"features": [str], "acceptance_tests": [str], '
+                '"language": "he"|"en"}. No code.',
+                f"Plan: {json.dumps(plan, ensure_ascii=False)}\n"
+                f"Request: {TITLE}\n\n{BODY[:6000]}"
+                + (f"\n\nEXTRA EMPHASIS: {EXTRA}" if EXTRA else ""),
+                ["name", "goal", "core_feature", "features"], "apk-spec",
+                max_tokens=12000, thinking=True, label="researcher")
+            mark("researcher", "done", "מפרט APK מוכן")
+            mark("designer", "done", "APK: אין מוקאפ, UI תוכנתי בקוטלין")
+            code, problems = "", ["not built yet"]
+            for attempt in range(3):
+                mark("lead", "working",
+                     "בונה MainActivity.kt" if attempt == 0
+                     else f"תיקון APK {attempt}")
+                instr = ("Build the complete app now." if attempt == 0 else
+                         "REPAIR: fix exactly these problems, return the "
+                         f"complete corrected file: {problems}\n"
+                         f"Previous code:\n{code[:9000]}")
+                text = call_model(
+                    "You are the lead builder for a native Android app.",
+                    apkmod.PROMPT_RULES + "\n\nSpec: "
+                    + json.dumps(spec, ensure_ascii=False)
+                    + "\nAcceptance tests: "
+                    + str(spec.get("acceptance_tests", []))
+                    + f"\nLessons:\n{lessons()}\n\n" + instr,
+                    9000, max_http_retries=2, label="apk-builder")
+                code = apkmod.extract_kotlin(text)
+                problems = apkmod.kotlin_problems(code)
+                files = apkmod.project_files(spec.get("name", task), code)
+                if not problems:
+                    mark("tester", "working", "קומפילציית APK (gradle)")
+                    ok, log, apk_path = apkmod.compile_apk(
+                        files, ROOT / "build-output" / "apk-project")
+                    print("APK compile:", ok, log[-1500:])
+                    if ok:
+                        problems = []
+                        break
+                    problems = [f"gradle assembleDebug failed: {log[-1200:]}"]
+                mark("tester", "failed", "; ".join(problems)[:80])
+            if problems:
+                raise RuntimeError("APK gate failed after repairs: "
+                                   + "; ".join(problems)[:500])
+            mark("lead", "done", "APK בנוי")
+            mark("tester", "done", "קומפילציה עברה, שופט ויזואלי לא חל על APK")
+            mark("critic", "done", "APK: ביקורת קומפילציה, לא ויזואלית")
+            out = ROOT / "build-output"
+            out.mkdir(exist_ok=True)
+            for rel, content in files.items():
+                target = out / "app-files" / rel
+                target.parent.mkdir(parents=True, exist_ok=True)
+                target.write_text(content)
+            (out / "meta.json").write_text(json.dumps(
+                {"slug": slug, "task": task, "destination": dest,
+                 "project_type": "android-apk", "explicit_apk": True,
+                 "existing_app": False, "critic_skipped": False,
+                 "visual_skipped": False,
+                 "judge_status": "not applicable (APK compile gate)",
+                 "files": sorted(files), "agent_results": results,
+                 "requests": REQUESTS["count"], "plan": plan,
+                 "rate": {**BUCKET.snapshot(),
+                          "peak_rpm": REQUESTS["peak_rpm"]},
+                 "spec": json.dumps(spec, ensure_ascii=False, indent=1),
+                 "design": "programmatic Kotlin UI, no mockup",
+                 "critique": "APK compile gate passed; no visual judge "
+                             "for APK (marked, not a silent pass)."},
+                ensure_ascii=False))
+            set_status(task, states)
+            commit(["status.json", "registry/errors.json"],
+                   f"build done APK {slug} from issue #{ISSUE}")
+            print("BUILD OK APK", slug, "requests:", REQUESTS["count"])
+            return 0
 
         existing_html, existing_note = (None, "")
         if dest["mode"] == "existing":
@@ -1601,7 +1755,9 @@ def main():
         def call_pass1(instruction, images):
             prompt = (
                 "PASS 1 of 2: write ONLY the HTML/CSS structure of this "
-                "single-file web app. NO JavaScript at all: no <script> "
+                "multi-file web app (published as index.html + "
+                "style.css + app.js; your <style> becomes style.css). "
+                "NO JavaScript at all: no <script> "
                 "content, no inline onclick/handlers. Pass 2 adds all "
                 "JS later against your locked HTML.\n"
                 "Match the designer mockup reference (layout, colors, "
@@ -1821,14 +1977,23 @@ def main():
 
         out = ROOT / "build-output"
         out.mkdir(exist_ok=True)
+        # Multi-file contract: index.html + style.css + app.js split
+        # deterministically from two-pass output; per-file gates here.
+        app_files = split_files(pass1_html, js_code)
+        mf = multifile_problems(app_files)
+        if mf:
+            raise RuntimeError("multi-file contract failed: " + "; ".join(mf))
+        print("multi-file output:", {k: len(v) for k, v in app_files.items()})
         # Whitelist: builder output is app files only, never platform files.
-        (out / "index.html").write_text(html)
+        for fname, content in app_files.items():
+            (out / fname).write_text(content)
         (out / "meta.json").write_text(json.dumps(
             {"slug": slug, "task": task, "destination": dest,
              "existing_app": bool(existing_html), "critic_skipped": critic_skipped,
              "visual_qa": visual_verdict, "visual_skipped": visual_skipped,
              "visual_repairs": visual_repairs, "locked_ids": locked_ids,
-             "mockup_reference": True, "builder_two_pass": True, "skills": skill_names,
+             "mockup_reference": True, "builder_two_pass": True,
+             "files": sorted(app_files), "project_type": plan["project_type"], "skills": skill_names,
              "agent_results": results, "requests": REQUESTS["count"],
              "plan": plan,
              "judge_status": ("skipped" if visual_skipped else
