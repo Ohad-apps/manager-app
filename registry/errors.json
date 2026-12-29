@@ -417,6 +417,28 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-039",
+   "project": "manager-app/stress_testcity",
+   "category": "qa",
+   "error": "QA gate: JS syntax error (node --check): SyntaxError: Unexpected end of input. Fix the syntax; output complete JS.",
+   "cause": "builder output failed mechanical/identity QA",
+   "fix": "bounded repairs exhausted, visible stop",
+   "check": "identity + mechanical QA gate before publish",
+   "count": 1,
+   "date": "2026-12-29"
+  },
+  {
+   "id": "E-040",
+   "project": "manager-app/stress_testcity",
+   "category": "pipeline",
+   "error": "QA gate failed after repairs: JS syntax error (node --check): SyntaxError: Unexpected end of input. Fix the syntax; output complete JS.",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
