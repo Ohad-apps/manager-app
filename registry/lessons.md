@@ -139,3 +139,9 @@ benchmarks/benchmarks.json (evolution #1, city #3, dashboard),
 sequential dispatch via scripts/benchmark.py / benchmark.yml, results
 registry with pass/fail stage, requests, judge-skip. Skipped judge =
 not a pass and blocks publish without Ohad's one-time flag.
+
+## Creating a [manager] issue IS a dispatch
+issues:opened starts the build. A runner that creates the benchmark
+issue and then workflow_dispatches the same issue races two builds.
+Fix: benchmark.py adopts the run triggered by issue creation and
+only dispatches pre-existing issues.

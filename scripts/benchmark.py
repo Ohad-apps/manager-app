@@ -89,10 +89,11 @@ def api(method, path, body=None):
 
 
 def ensure_issue(bench):
-    """Return issue number, creating it from the definition if needed.
-    Creation is visible and recorded back into the definition file."""
+    """Return (issue number, created_now). Creating a [manager] issue
+    itself triggers the build workflow (issues: opened), so a fresh
+    issue must NOT also be dispatched or two builds would race."""
     if bench.get("issue"):
-        return bench["issue"]
+        return bench["issue"], False
     spec = bench["create_issue"]
     # Reuse an existing open benchmark issue with the same title
     # instead of creating duplicates on rerun.
@@ -103,7 +104,7 @@ def ensure_issue(bench):
             if issue.get("title") == spec["title"]:
                 bench["issue"] = issue["number"]
                 _save_defs()
-                return bench["issue"]
+                return bench["issue"], False
     status, data = api("POST", f"/repos/{REPO}/issues",
                        {"title": spec["title"], "body": spec["body"]})
     if status != 201:
@@ -111,8 +112,9 @@ def ensure_issue(bench):
                            f"{str(data)[:200]}")
     bench["issue"] = data["number"]
     _save_defs()
-    print(f"created benchmark issue #{bench['issue']} for {bench['id']}")
-    return bench["issue"]
+    print(f"created benchmark issue #{bench['issue']} for {bench['id']} "
+          "(its opened event starts the build; not dispatching again)")
+    return bench["issue"], True
 
 
 def _save_defs():
@@ -145,13 +147,15 @@ def dispatch(bench):
             "another manager build run is active "
             f"({[r['id'] for r in active]}); benchmarks run "
             "sequentially, not dispatched on top")
-    issue = ensure_issue(bench)
     before = {r["id"] for r in _recent_runs()}
-    status, data = api(
-        "POST", f"/repos/{REPO}/actions/workflows/build.yml/dispatches",
-        {"ref": "main", "inputs": {"issue_number": str(issue)}})
-    if status not in (201, 204):
-        raise RuntimeError(f"dispatch HTTP {status}: {str(data)[:200]}")
+    issue, created = ensure_issue(bench)
+    if not created:
+        status, data = api(
+            "POST",
+            f"/repos/{REPO}/actions/workflows/build.yml/dispatches",
+            {"ref": "main", "inputs": {"issue_number": str(issue)}})
+        if status not in (201, 204):
+            raise RuntimeError(f"dispatch HTTP {status}: {str(data)[:200]}")
     for _ in range(30):  # find the new run id
         time.sleep(5)
         for run in _recent_runs():
@@ -159,7 +163,7 @@ def dispatch(bench):
                 print(f"dispatched {bench['id']}: issue #{issue}, "
                       f"run {run['id']}")
                 return issue, run["id"]
-    raise RuntimeError("dispatched but new run id not found in 150s")
+    raise RuntimeError("build started but new run id not found in 150s")
 
 
 def _recent_runs():
