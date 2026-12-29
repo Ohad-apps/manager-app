@@ -1,38 +1,41 @@
 {
  "issue": 8,
  "task": "Build from scratch a complex iPhone web game where you play as a bus driver. Heb",
- "recorded": "2026-12-29 20:35 UTC",
+ "recorded": "2026-12-29 21:09 UTC",
  "plan": {
-  "project_type": "web",
+  "project_type": "game-web",
   "genre_skill": "game",
   "acceptance_tests": [
-   "Opening index.html at 390×844 shows no scrollbars; html/body use 100dvh and overflow hidden.",
-   "Steering wheel, gas, brake, doors, speedometer, minimap, mirrors, and score are all visible simultaneously without scrolling.",
-   "Dragging the steering wheel rotates the bus direction; releasing returns the wheel to center smoothly.",
-   "Pressing gas raises the speedometer; pressing brake lowers it; the doors button toggles door open/closed state.",
-   "Running a red traffic light deducts score and shows a Hebrew fine message.",
-   "At a bus stop, passengers board, pay fares, and receive change; score increases on successful fare.",
-   "Canvas animates at 60fps and day/night cycle progresses visibly over time."
+   "Opening index.html at 390×844 shows html/body at 100dvh with overflow:hidden and no vertical or horizontal scrollbars.",
+   "Steering wheel, gas, brake, doors button, speedometer, minimap, mirrors, and score are all visible in the first view; every button bounding box lies within the 390×844 viewport.",
+   "Dragging the steering wheel around its center rotates the wheel visually; releasing returns it smoothly to center and the bus steering angle follows.",
+   "Pressing gas increases speedometer reading, brake decreases it, and the doors button toggles open/closed state visually.",
+   "At a route stop, passengers board and pay; correct ticket and change are calculated; passing a red traffic light issues a visible fine and reduces score.",
+   "Canvas renders other cars, traffic lights, minimap, and side mirrors at 60fps with no external libraries or placeholder assets.",
+   "All UI text is Hebrew RTL; only index.html, style.css, and app.js exist in the repo."
   ],
   "implementation_order": [
-   "Create repo Ohad-apps/busdriver and add index.html, style.css, app.js with RTL Hebrew meta tags and locked 390×844 viewport CSS.",
-   "Implement 60fps canvas render loop and game state machine (boot, driving, stopped, game-over).",
-   "Code touch steering wheel with drag-around-center physics and spring return-to-center.",
-   "Code gas/brake pedals, speedometer, bus acceleration/braking, and speed clamping.",
-   "Implement route stops, traffic lights, other cars, mirrors, minimap, and red-light fine logic.",
-   "Implement passenger boarding, fare payment, change calculation, doors open/close, and score HUD.",
-   "Add day progression, Hebrew UI labels, and fixed-position control layout within the viewport.",
-   "Run 390×844 viewport audit to confirm every button bounding box is inside the screen; fix overflow/overlap."
+   "Create repo Ohad-apps/busdriver; add index.html, style.css, app.js with 390×844 fixed viewport, 100dvh, overflow hidden, Hebrew RTL.",
+   "Build canvas 60fps game loop and map game world to the single iPhone viewport.",
+   "Implement draggable steering wheel with drag-around-center physics and smooth return-to-center.",
+   "Wire gas/brake pedals and doors button to vehicle state and speedometer HUD.",
+   "Implement route stops, passenger boarding, fare/ticket/change logic, and day progression.",
+   "Implement traffic cars, traffic lights, red-light fines, side mirrors, and minimap.",
+   "Compose HUD (score, speedometer, minimap, mirrors, controls) using fixed positioning/percentages so nothing folds below the viewport.",
+   "Add touch-action handling, collisions, fine collection, and day/night cycle.",
+   "Verify at 390×844 that all control bounding boxes are inside viewport and no scrolling occurs.",
+   "Playtest full loop end-to-end and commit to Ohad-apps/busdriver."
   ],
   "risks": [
-   "390×844 viewport is too small for all required controls without overlap.",
-   "Touch steering precision and return-to-center feel may be unresponsive on mobile browsers.",
-   "Maintaining 60fps canvas with traffic, mirrors, minimap, and UI on iPhone hardware.",
-   "Hebrew RTL text rendering in a canvas/DOM hybrid interface.",
-   "Complex fare and change logic edge cases (exact change, insufficient payment)."
+   "Maintaining 60fps canvas with mirrors, minimap, and multiple cars on older iPhone hardware.",
+   "Touch drag on steering wheel may conflict with browser gestures despite overflow:hidden and touch-action:none.",
+   "Fitting steering wheel, pedals, mirrors, minimap, and HUD inside 390×844 without overlap or controls below the fold.",
+   "Hebrew RTL rendering consistency between DOM controls and canvas-drawn text.",
+   "Repo Ohad-apps/busdriver may already exist, blocking creation per instructions.",
+   "Realistic return-to-center steering may feel unresponsive or twitchy on mobile touch."
   ],
-  "estimated_requests": 10,
-  "rationale": "Request explicitly specifies Type: web game and the index.html/style.css/app.js contract; iPhone is the target device but delivery is a mobile web app, not a native Android APK, so project_type is web and genre is game."
+  "estimated_requests": 12,
+  "rationale": "The issue explicitly specifies Type: web game and requests index.html/style.css/app.js for a browser-based iPhone game, so project_type is game-web and genre_skill is game. It is not an android-apk (no native APK requested), and rust/godot are unsupported and not requested."
  },
  "pipeline": "web"
 }
