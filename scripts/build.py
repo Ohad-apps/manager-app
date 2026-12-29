@@ -796,7 +796,10 @@ HTML_DEFECT_MARKERS = (
     "pass1 HTML", "duplicate element ids", "missing viewport",
     "missing <title>", "dir=rtl", "identity:", "incomplete HTML",
     "no control visible", "below the fold", "none could be clicked",
-    "no interactive element", "file too small")
+    "no interactive element", "file too small",
+    # Deterministic layout defects live in HTML/CSS (locked for JS-only
+    # repair), so they must route to a pass-1 repair + fresh JS.
+    "clipped text", "overlapping elements", "cut off horizontally")
 
 
 def html_defect(problems):
@@ -808,6 +811,217 @@ def html_defect(problems):
 
 
 VISUAL_MIN_SCORE = 6
+
+# Visual-judge image ladder (503 safety screening): the judge call used
+# to retry the SAME 720px JPEG (call_model max_http_retries=2) and then
+# give up as SKIPPED. NVIDIA image safety screening 503s are payload-
+# sensitive, so on a 503 the judge now retries with progressively
+# smaller/lower-quality JPEGs instead of the identical bytes. Each
+# variant is sent once (max_http_retries=1); the ladder IS the retry.
+JUDGE_IMAGE_VARIANTS = ((720, 72), (480, 58), (320, 45))
+
+
+def is_judge_503(exc):
+    """True for an HTTP 503 from the vision call. Any 503 on an image
+    request is treated as safety-screening-suspected (the body is not
+    reliably labelled) and earns a smaller-JPEG retry; other errors
+    (429/500/empty) do not shrink, they surface as before."""
+    return bool(re.search(r"\b503\b", str(exc)))
+
+
+def judge_image_data_uri(path, max_width, quality):
+    """Encode one screenshot as a <=max_width JPEG data URI.
+    Returns (uri, info) where info carries format/dimensions/byte size
+    for logging. On encode failure (no Pillow, unreadable file) falls
+    back to the raw PNG, exactly as before, but info["format"]="png"
+    tells the caller the payload cannot shrink, so a 503 must not
+    retry the identical bytes at the next ladder rung."""
+    path = Path(path)
+    try:
+        import io
+        from PIL import Image
+        with Image.open(path) as opened:
+            img = opened.convert("RGB")
+        orig_w, orig_h = img.size
+        if img.width > max_width:
+            resample = getattr(getattr(Image, "Resampling", Image),
+                               "LANCZOS", None)
+            img = img.resize(
+                (max_width,
+                 max(1, round(img.height * max_width / img.width))),
+                resample)
+        buf = io.BytesIO()
+        img.save(buf, "JPEG", quality=quality, optimize=True)
+        data = buf.getvalue()
+        return ("data:image/jpeg;base64,"
+                + base64.b64encode(data).decode(),
+                {"path": str(path), "format": "jpeg",
+                 "width": img.width, "height": img.height,
+                 "orig_width": orig_w, "orig_height": orig_h,
+                 "bytes": len(data), "max_width": max_width,
+                 "quality": quality})
+    except Exception as e:
+        print(f"judge image JPEG encode failed for {path} "
+              f"({max_width}px/q{quality}), sending PNG fallback "
+              f"(cannot shrink on 503): {e}", flush=True)
+        data = path.read_bytes()
+        return ("data:image/png;base64,"
+                + base64.b64encode(data).decode(),
+                {"path": str(path), "format": "png", "width": None,
+                 "height": None, "orig_width": None, "orig_height": None,
+                 "bytes": len(data), "max_width": max_width,
+                 "quality": quality})
+
+
+# Deterministic layout checks, run in Playwright BEFORE the vision
+# judge (canvas pixel check below already existed; overlap/clipped
+# were judge-only, so a 503-skipped judge meant they were never
+# checked at all). The JS only collects bounding boxes + overflow
+# metrics; layout_problems() below is pure Python so it is dry-testable
+# without a browser. Thresholds are conservative (real breakage, not
+# taste): the vision judge still owns polish.
+LAYOUT_CHECK_JS = """() => {
+  const sel = 'h1,h2,h3,h4,h5,h6,p,button,a,label,li,td,th,' +
+              'input,select,textarea,[role=button]';
+  const els = [...document.querySelectorAll(sel)].slice(0, 300);
+  return els.map((e, idx) => {
+    const r = e.getBoundingClientRect();
+    const cs = getComputedStyle(e);
+    let scrollableAncestor = false, clippedAncestor = false;
+    for (let p = e.parentElement;
+         p && p !== document.body && p !== document.documentElement;
+         p = p.parentElement) {
+      const pcs = getComputedStyle(p);
+      if (/(auto|scroll)/.test(pcs.overflowX)) scrollableAncestor = true;
+      if (/(hidden|clip)/.test(pcs.overflowX)) clippedAncestor = true;
+    }
+    const ancestors = [];
+    els.forEach((o, j) => { if (j !== idx && o.contains(e)) ancestors.push(j); });
+    return {
+      idx, ancestors, tag: e.tagName.toLowerCase(),
+      role: e.getAttribute('role') || '',
+      text: (e.innerText || e.value || e.placeholder || '')
+              .trim().replace(/\\s+/g, ' ').slice(0, 40),
+      x: r.x, y: r.y, width: r.width, height: r.height,
+      scrollWidth: e.scrollWidth, clientWidth: e.clientWidth,
+      scrollHeight: e.scrollHeight, clientHeight: e.clientHeight,
+      overflowX: cs.overflowX, overflowY: cs.overflowY,
+      textOverflow: cs.textOverflow, position: cs.position,
+      display: cs.display, visibility: cs.visibility,
+      opacity: parseFloat(cs.opacity || '1'),
+      pointerEvents: cs.pointerEvents,
+      scrollableAncestor, clippedAncestor,
+      viewportWidth: innerWidth, viewportHeight: innerHeight};
+  });
+}"""
+
+_OVERLAP_TAGS = {"button", "a", "input", "select", "textarea",
+                 "h1", "h2", "h3"}
+
+
+def _box_label(b):
+    text = str(b.get("text") or "").strip()
+    return (f"<{b.get('tag', '?')}>"
+            + (f" '{text[:40]}'" if text else ""))
+
+
+def layout_problems(boxes, viewport_name="iphone"):
+    """Overlap / clipped-text / cut-off-horizontally defects from
+    LAYOUT_CHECK_JS boxes. Pure function (dry tests feed fake boxes).
+
+    False-positive guards: ancestor/descendant pairs never count as
+    overlap (button>span, label>input); fixed/sticky elements are
+    exempt from overlap (headers, FABs, modals) and fixed from the
+    cut-off check (drawers); fully off-screen elements are hidden
+    drawers, not cut off; elements inside a scrollable or clipping
+    ancestor (carousels) are exempt from cut-off; text-overflow:
+    ellipsis and scrollable form fields are intentional clipping."""
+    visible = []
+    for b in boxes or []:
+        try:
+            x, y = float(b.get("x") or 0), float(b.get("y") or 0)
+            w = float(b.get("width") or 0)
+            h = float(b.get("height") or 0)
+            opacity = float(b.get("opacity", 1))
+        except (TypeError, ValueError):
+            continue
+        if w <= 0 or h <= 0 or opacity <= 0.05:
+            continue
+        if b.get("display") == "none" or \
+                b.get("visibility") in ("hidden", "collapse"):
+            continue
+        visible.append({**b, "x": x, "y": y, "width": w, "height": h})
+    vw = next((float(b["viewportWidth"]) for b in visible
+               if b.get("viewportWidth")), 0)
+    vh = next((float(b["viewportHeight"]) for b in visible
+               if b.get("viewportHeight")), 0)
+
+    overlap = []
+    cand = [b for b in visible
+            if (b.get("tag") in _OVERLAP_TAGS
+                or b.get("role") == "button")
+            and b.get("position") not in ("fixed", "sticky")
+            and b.get("pointerEvents") != "none"
+            and (not vh or (b["y"] < vh and b["y"] + b["height"] > 0))]
+    for i in range(len(cand)):
+        if len(overlap) >= 3:
+            break
+        for j in range(i + 1, len(cand)):
+            a, c = cand[i], cand[j]
+            if a.get("idx") in (c.get("ancestors") or []) or \
+                    c.get("idx") in (a.get("ancestors") or []):
+                continue
+            ix = (min(a["x"] + a["width"], c["x"] + c["width"])
+                  - max(a["x"], c["x"]))
+            iy = (min(a["y"] + a["height"], c["y"] + c["height"])
+                  - max(a["y"], c["y"]))
+            if ix <= 0 or iy <= 0:
+                continue
+            area = ix * iy
+            smaller = min(a["width"] * a["height"],
+                          c["width"] * c["height"])
+            if area > 300 and area > 0.35 * smaller:
+                overlap.append(
+                    f"layout ({viewport_name}): overlapping elements "
+                    f"{_box_label(a)} and {_box_label(c)} overlap by "
+                    f"{round(100 * area / smaller)}% of the smaller "
+                    "element; fix layout/z-index so text and controls "
+                    "do not overlap")
+                if len(overlap) >= 3:
+                    break
+
+    clipped, beyond = [], []
+    for b in visible:
+        text = str(b.get("text") or "").strip()
+        if text and b.get("tag") not in ("input", "textarea", "select") \
+                and b.get("textOverflow") != "ellipsis":
+            sw, cw = b.get("scrollWidth") or 0, b.get("clientWidth") or 0
+            sh, ch = b.get("scrollHeight") or 0, b.get("clientHeight") or 0
+            if sw > cw + 4 and b.get("overflowX") in ("hidden", "clip"):
+                clipped.append(
+                    f"layout ({viewport_name}): clipped text in "
+                    f"{_box_label(b)} (content {sw}px wide in a {cw}px "
+                    "box, overflow hidden); widen, wrap, or shrink the "
+                    "font so the full text is visible")
+            elif sh > ch + 4 and b.get("overflowY") in ("hidden", "clip"):
+                clipped.append(
+                    f"layout ({viewport_name}): clipped text in "
+                    f"{_box_label(b)} (content {sh}px tall in a {ch}px "
+                    "box, overflow hidden); give it height or let it "
+                    "wrap so the full text is visible")
+        if vw and not b.get("scrollableAncestor") \
+                and not b.get("clippedAncestor") \
+                and b.get("position") != "fixed":
+            right = b["x"] + b["width"]
+            visible_w = min(right, vw) - max(b["x"], 0)
+            if visible_w > 8 and (b["x"] < -8 or right > vw + 8):
+                beyond.append(
+                    f"layout ({viewport_name}): {_box_label(b)} is "
+                    f"cut off horizontally (x={round(b['x'])}, "
+                    f"right={round(right)}, viewport {round(vw)}px); "
+                    "fix width/position so nothing is cut off at the "
+                    "screen edge")
+    return (overlap + clipped[:4] + beyond[:4])[:6]
 
 
 CANVAS_CHECK_JS = """() => {
@@ -835,13 +1049,27 @@ SKIP_CLICK = ("מחק", "delete", "remove", "קנה", "buy", "pay", "שלם",
 
 def screenshot_html(html, out_dir, interact=False):
     """Render generated HTML headless at iPhone + desktop, screenshot both.
-    With interact=True (built app, not mockup): after the screenshot,
-    click visible buttons + canvas like a user, collect runtime errors,
-    and pixel-check canvases are not blank. Returns
+    Deterministic layout checks (overlap/clipped/cut-off, bounding
+    boxes) run on both viewports before the vision judge, so they are
+    checked even when the judge 503-skips. With interact=True (built
+    app, not mockup): after the screenshot, click visible buttons +
+    canvas like a user, collect runtime errors, re-check layout, and
+    pixel-check canvases are not blank. Returns
     (paths, console_errors, interaction_problems)."""
     from playwright.sync_api import sync_playwright
     out_dir = Path(out_dir); out_dir.mkdir(parents=True, exist_ok=True)
     errors, paths, problems = [], [], []
+
+    def collect_layout(page, name):
+        try:
+            found = layout_problems(page.evaluate(LAYOUT_CHECK_JS), name)
+        except Exception as e:
+            print(f"layout check ({name}) failed (noted, not fatal):", e)
+            return
+        print(f"layout check ({name}):", found or "ok")
+        for p in found:
+            if p not in problems:
+                problems.append(p)
     exe = os.environ.get("CHROMIUM_PATH") or None
     with sync_playwright() as pw:
         browser = pw.chromium.launch(executable_path=exe)
@@ -866,6 +1094,7 @@ def screenshot_html(html, out_dir, interact=False):
             shot = out_dir / f"{name}.png"
             page.screenshot(path=str(shot))
             paths.append(shot)
+            collect_layout(page, name)  # pre-click state = judged shot
             if interact and name == "iphone":
                 before = len(errors)
                 try:
@@ -922,6 +1151,7 @@ def screenshot_html(html, out_dir, interact=False):
                             "(mobile-first layout broken)")
                     page.wait_for_timeout(900)
                     page.screenshot(path=str(out_dir / "iphone-after-clicks.png"))
+                    collect_layout(page, name)  # deduped vs pre-click
                     canvases = page.evaluate(CANVAS_CHECK_JS)
                     print("canvas pixel check:", canvases)
                     for cv in canvases:
@@ -946,28 +1176,15 @@ def screenshot_html(html, out_dir, interact=False):
 def visual_judge(spec, design, shot_paths, console_errors, mockup_path=None):
     """Vision judge + critic in ONE request: compares result screenshots
     against the designer mockup screenshot, judges polish and spec match.
-    Raises on vision failure; caller marks SKIPPED, never passed."""
-    def data_uri(path):
-        # Downscale to <=720px JPEG: smaller payload = faster vision call,
-        # fewer safety-screening timeouts; layout judgment survives.
-        try:
-            import io
-            from PIL import Image
-            img = Image.open(path).convert("RGB")
-            if img.width > 720:
-                img = img.resize((720, int(img.height * 720 / img.width)))
-            buf = io.BytesIO()
-            img.save(buf, "JPEG", quality=72)
-            return ("data:image/jpeg;base64," +
-                    base64.b64encode(buf.getvalue()).decode())
-        except Exception as e:
-            print("judge image downscale failed, sending PNG:", e)
-            return ("data:image/png;base64," +
-                    base64.b64encode(Path(path).read_bytes()).decode())
-    images = [data_uri(p) for p in shot_paths]
+    On a 503 (safety screening suspected) retries down the
+    JUDGE_IMAGE_VARIANTS ladder with smaller/lower-quality JPEGs,
+    logging each variant's per-image and total byte sizes; the variant
+    that answered is recorded in the verdict. Raises on vision failure
+    after the ladder; caller marks SKIPPED, never passed."""
+    all_paths = list(shot_paths)
     mockup_note = ""
     if mockup_path and Path(mockup_path).exists():
-        images.append(data_uri(mockup_path))
+        all_paths.append(mockup_path)
         mockup_note = ("The LAST image is the designer mockup (target look). "
                        "Compare the result against it: layout, colors, "
                        "hierarchy. Big divergence = defect.\n")
@@ -986,10 +1203,61 @@ def visual_judge(spec, design, shot_paths, console_errors, mockup_path=None):
         "Score 10 = polished product, 6 = usable but rough, "
         "below 6 = broken/ugly, must repair. "
         "Empty defects list only if it truly looks good.")
-    text = call_model("You are the visual QA tester and critic. You look "
-                      "at real screenshots and judge the rendered result, "
-                      "not code. You advise and gate on looks/spec match.",
-                      prompt, 700, images=images, max_http_retries=2)
+    attempts, text, last_err = [], None, None
+    for vi, (max_width, quality) in enumerate(JUDGE_IMAGE_VARIANTS):
+        images, infos = [], []
+        for p in all_paths:
+            uri, info = judge_image_data_uri(p, max_width, quality)
+            images.append(uri)
+            infos.append(info)
+        total = sum(i["bytes"] for i in infos)
+        attempts.append({"max_width": max_width, "quality": quality,
+                         "total_bytes": total})
+        print(f"visual judge variant {vi + 1}/{len(JUDGE_IMAGE_VARIANTS)}: "
+              f"max_width={max_width} quality={quality} "
+              f"total_bytes={total} images=" + ", ".join(
+                  f"{Path(i['path']).name}:{i['format']} "
+                  f"{i['width']}x{i['height']} {i['bytes']}B"
+                  for i in infos), flush=True)
+        variant_prompt = prompt
+        if max_width < JUDGE_IMAGE_VARIANTS[0][0]:
+            variant_prompt += (
+                f"\nNote: images were downscaled to <= {max_width}px "
+                "wide for transport after a screening error; judge "
+                "layout, colors, overlap and structure, and do not "
+                "penalize small-text sharpness you cannot resolve.")
+        try:
+            # One HTTP try per variant: the shrink ladder replaces the
+            # old same-payload retry, so a 503 never resends identical
+            # bytes (and never burns a duplicate request).
+            text = call_model(
+                "You are the visual QA tester and critic. You look "
+                "at real screenshots and judge the rendered result, "
+                "not code. You advise and gate on looks/spec match.",
+                variant_prompt, 700, images=images, max_http_retries=1)
+            break
+        except Exception as e:
+            last_err = e
+            if not is_judge_503(e):
+                raise
+            if not all(i["format"] == "jpeg" for i in infos):
+                raise RuntimeError(
+                    "visual judge 503 and JPEG shrink unavailable "
+                    f"(PNG fallback, {total} bytes); not retrying the "
+                    f"same payload: {e}") from e
+            if vi == len(JUDGE_IMAGE_VARIANTS) - 1:
+                raise RuntimeError(
+                    "visual judge 503 (safety screening suspected) on "
+                    "all image variants " + ", ".join(
+                        f"{a['max_width']}px/q{a['quality']}"
+                        f"={a['total_bytes']}B" for a in attempts)
+                    + f"; last error: {e}") from e
+            nxt = JUDGE_IMAGE_VARIANTS[vi + 1]
+            print(f"visual judge 503 (safety screening suspected) at "
+                  f"{max_width}px/q{quality} ({total}B); retrying "
+                  f"smaller JPEG {nxt[0]}px/q{nxt[1]}", flush=True)
+    if text is None:  # ladder exhausted without raising (defensive)
+        raise last_err or RuntimeError("visual judge produced no text")
     m = re.search(r"\{.*\}", text or "", re.S)
     if not m:
         raise RuntimeError("visual judge returned no JSON: " + (text or "")[:200])
@@ -999,7 +1267,9 @@ def visual_judge(spec, design, shot_paths, console_errors, mockup_path=None):
     verdict = {"score": score, "defects": defects,
                "critique": str(verdict.get("critique", ""))[:300],
                "console_errors": console_errors[:5],
-               "screenshots": [str(p) for p in shot_paths]}
+               "screenshots": [str(p) for p in shot_paths],
+               "image_variant": attempts[-1],
+               "image_attempts": attempts}
     problems = []
     if score < VISUAL_MIN_SCORE:
         problems.append(f"visual QA score {score}/10 below {VISUAL_MIN_SCORE}: "
@@ -1263,9 +1533,17 @@ def main():
                 "<!-- BUILDER PACKET ... --> with very detailed "
                 "instructions for a builder that does not think: exact "
                 "layout measurements, id list with roles, exact color "
-                "values used, canvas drawing rules for the scene "
-                "(placement grid, no overlap, entity shapes/colors, "
-                "labels), forbidden patterns, edge cases. The builder "
+                "values used, forbidden patterns, edge cases. "
+                "For canvas genres the packet MUST contain a SCENE "
+                "CONTRACT section: exact palette (hex, no default "
+                "beige/brown), grid cell size and coordinates for "
+                "every placed entity, non-overlap rule with minimum "
+                "spacing, roads/paths between entities, building "
+                "construction (wall color, distinct roof color, "
+                "windows, shadow offset), figure design (body+head, "
+                "color by state, never one identical circle), label "
+                "rules (only above a size threshold, never clipped), "
+                "and z-order. The builder "
                 "receives it verbatim and only executes.",
                 skill_block + f"Orchestrator plan: "
                 f"{json.dumps(plan, ensure_ascii=False)}\n"
