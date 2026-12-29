@@ -270,6 +270,204 @@ def js_id_refs(html):
     return refs
 
 
+JS_BUILTINS = {
+    # Global functions / constructors a single-file app may call bare.
+    "alert", "confirm", "prompt", "parseInt", "parseFloat", "isNaN",
+    "isFinite", "encodeURIComponent", "decodeURIComponent", "encodeURI",
+    "decodeURI", "eval", "atob", "btoa", "setTimeout", "setInterval",
+    "clearTimeout", "clearInterval", "requestAnimationFrame",
+    "cancelAnimationFrame", "queueMicrotask", "fetch", "structuredClone",
+    "getComputedStyle", "matchMedia", "addEventListener",
+    "removeEventListener", "dispatchEvent", "scrollTo", "scrollBy",
+    "open", "close", "print", "postMessage",
+    "Number", "String", "Boolean", "Array", "Object", "BigInt", "Symbol",
+    "Date", "RegExp", "Error", "TypeError", "RangeError", "SyntaxError",
+    "ReferenceError", "URIError", "EvalError", "Promise", "Map", "Set",
+    "WeakMap", "WeakSet", "WeakRef", "Proxy", "Image", "Audio", "Option",
+    "Worker", "Blob", "File", "URL", "URLSearchParams", "FormData",
+    "Headers", "Request", "Response", "Event", "CustomEvent",
+    "KeyboardEvent", "MouseEvent", "PointerEvent", "TouchEvent",
+    "MutationObserver", "IntersectionObserver", "ResizeObserver",
+    "AudioContext", "webkitAudioContext", "OfflineAudioContext",
+    "Path2D", "DOMParser", "XMLSerializer", "FileReader",
+    "AbortController", "TextEncoder", "TextDecoder", "DataView",
+    "ArrayBuffer", "Uint8Array", "Uint16Array", "Uint32Array",
+    "Int8Array", "Int16Array", "Int32Array", "Float32Array",
+    "Float64Array", "Uint8ClampedArray", "CanvasGradient",
+    "CanvasPattern", "MediaRecorder", "RTCPeerConnection", "WebSocket",
+    "EventSource", "Notification", "SpeechSynthesisUtterance",
+    "webkitSpeechRecognition", "SpeechRecognition", "IDBKeyRange",
+    "BroadcastChannel", "MessageChannel", "PerformanceObserver",
+    "CompressionStream", "DecompressionStream",
+}
+JS_KEYWORDS = {
+    "if", "for", "while", "switch", "catch", "return", "typeof", "new",
+    "delete", "void", "in", "of", "instanceof", "do", "else", "function",
+    "class", "extends", "super", "this", "await", "yield", "case",
+    "throw", "with", "async", "static", "get", "set", "constructor",
+}
+
+
+def _strip_js_noise(js):
+    """Blank strings/comments/regex literals, keep template ${} code, so
+    call scanning sees code only ('foo(' inside a string is not a call)."""
+    out, i, n = [], 0, len(js)
+    prev = ""  # last significant char emitted
+    while i < n:
+        c = js[i]
+        two = js[i:i + 2]
+        if two == "//":
+            j = js.find("\n", i)
+            i = n if j < 0 else j
+            continue
+        if two == "/*":
+            j = js.find("*/", i + 2)
+            i = n if j < 0 else j + 2
+            out.append(" ")
+            continue
+        if c in "'\"":
+            i += 1
+            while i < n and js[i] != c:
+                i += 2 if js[i] == "\\" else 1
+            i += 1
+            out.append("''")
+            prev = "'"
+            continue
+        if c == "`":
+            i += 1
+            out.append("``")
+            while i < n:
+                if js[i] == "\\":
+                    i += 2
+                elif js[i] == "`":
+                    i += 1
+                    break
+                elif js[i:i + 2] == "${":
+                    depth, j = 1, i + 2
+                    while j < n and depth:
+                        if js[j] == "{":
+                            depth += 1
+                        elif js[j] == "}":
+                            depth -= 1
+                        j += 1
+                    out.append(" " + _strip_js_noise(js[i + 2:j - 1]) + " ")
+                    i = j
+                else:
+                    i += 1
+            prev = "`"
+            continue
+        if c == "/" and (not prev or prev in "(=,:[!&|?{};+-*%<>^~"):
+            # Regex literal (division follows a value, regex follows an
+            # operator/opener). Blank it so /foo(/ cannot fake a call.
+            j, in_class = i + 1, False
+            while j < n and js[j] != "\n":
+                if js[j] == "\\":
+                    j += 2
+                    continue
+                if js[j] == "[":
+                    in_class = True
+                elif js[j] == "]":
+                    in_class = False
+                elif js[j] == "/" and not in_class:
+                    break
+                j += 1
+            if j < n and js[j] == "/":
+                i = j + 1
+                while i < n and js[i].isalpha():
+                    i += 1
+                out.append("/x/")
+                prev = "/"
+                continue
+        out.append(c)
+        if not c.isspace():
+            prev = c
+        i += 1
+    return "".join(out)
+
+
+def _js_sources(html):
+    """All JS in the file: <script> blocks + inline on* handlers (the
+    evolution-lab inspectorClose failure lived in an onclick)."""
+    parts = re.findall(r"<script[^>]*>(.*?)</script>", html or "",
+                       re.S | re.I)
+    parts += re.findall(r"""\bon\w+\s*=\s*"([^"]*)\"""", html or "", re.I)
+    parts += re.findall(r"""\bon\w+\s*=\s*'([^']*)'""", html or "", re.I)
+    return _strip_js_noise("\n".join(parts))
+
+
+def undefined_function_calls(html):
+    """Bare calls foo(...) where foo is never defined in the file.
+    Method calls (obj.foo()), builtins, keywords, declared variables,
+    parameters and class/object method definitions all pass. Static,
+    runs before any screenshot: builder inventing function names was
+    evolution-lab run 52485139532 (inspectorClose, randomDNA)."""
+    js = _js_sources(html)
+    if not js.strip():
+        return []
+    defined = set(JS_BUILTINS)
+    ident = r"[A-Za-z_$][\w$]*"
+    # function/async/generator declarations + class declarations
+    defined |= set(re.findall(
+        r"\b(?:async\s+)?function\s*\*?\s*(" + ident + r")", js))
+    defined |= set(re.findall(r"\bclass\s+(" + ident + r")", js))
+    # const/let/var names (incl. function/arrow/class values, for-of vars)
+    for decl in re.findall(r"\b(?:const|let|var)\s+([^;()]+)", js):
+        head = decl.split("=")[0]
+        defined |= set(re.findall(ident, head))
+        for part in decl.split(","):
+            m = re.match(r"\s*(" + ident + r")\s*=", part)
+            if m:
+                defined.add(m.group(1))
+    # assignments: name = function/arrow/class, window.name = ...
+    defined |= set(re.findall(
+        r"(?<![\w$.])(" + ident + r")\s*=\s*(?:async\s+)?"
+        r"(?:function\b|class\b|\([^)]*\)\s*=>|" + ident + r"\s*=>)", js))
+    defined |= set(re.findall(
+        r"\b(?:window|globalThis)\.(" + ident + r")\s*=", js))
+    # parameters: function f(a, b), arrows, catch (e), method params
+    for params in re.findall(r"\bfunction\s*\*?\s*(?:" + ident +
+                             r")?\s*\(([^)]*)\)", js):
+        defined |= set(re.findall(ident, params))
+    for params in re.findall(r"\(([^()]*)\)\s*=>", js):
+        defined |= set(re.findall(ident, params))
+    defined |= set(re.findall(r"(?<![\w$.])(" + ident + r")\s*=>", js))
+    defined |= set(re.findall(r"\bcatch\s*\(\s*(" + ident + r")", js))
+    # import bindings, if any
+    for imp in re.findall(r"\bimport\s+([^;]+?)\s+from\b", js):
+        defined |= set(re.findall(ident, imp)) - {"as", "from"}
+    # class/object method definitions:  name(args) {  at line start or
+    # after { , ; — a bare call is never followed by a block like that.
+    defined |= set(re.findall(
+        r"(?:^|[{,;])\s*(?:async\s+|static\s+|get\s+|set\s+|\*\s*)?"
+        r"(" + ident + r")\s*\([^()]*\)\s*\{", js, re.M))
+    defined -= JS_KEYWORDS
+    called = set()
+    for m in re.finditer(r"(?<![\w$.])(" + ident + r")\s*(?:\?\.)?\s*\(",
+                         js):
+        name = m.group(1)
+        if name in JS_KEYWORDS:
+            continue
+        # declaration site: function name( / class method handled above
+        if re.search(r"\bfunction\s*\*?\s*$", js[max(0, m.start() - 20):
+                                                 m.start()]):
+            continue
+        called.add(name)
+    # new Foo without parentheses
+    called |= {n for n in re.findall(r"\bnew\s+(" + ident + r")\b", js)
+               if n not in JS_KEYWORDS}
+    return sorted(called - defined)
+
+
+FUNCTION_RULE = (
+    "FUNCTION RULE: define every function you call. Never call a "
+    "function name you invented without writing its definition in the "
+    "same file (including names used in inline onclick handlers). "
+    "Before finishing, list every bare call foo(...) in your JS and "
+    "check each one has a matching function/const definition, or is a "
+    "browser builtin. Method calls obj.foo() are fine. An undefined "
+    "function call fails QA immediately, before any screenshot.\n")
+
+
 ID_RULE = (
     "LOCKED ELEMENT IDS: the designer mockup defines the canonical id list "
     "below. In JavaScript use ONLY ids from this list. A new element is "
@@ -328,6 +526,15 @@ def qa_gate(html, spec, locked_ids=None):
                     if re.findall(r'id=["\']' + re.escape(i) + r'["\']', html).__len__() > 1})
     if dupes:
         problems.append(f"duplicate element ids in HTML: {dupes}")
+    # Same invention class one layer up: calls to functions never defined
+    # (evolution-lab run 52485139532: inspectorClose, then randomDNA after
+    # repair). Static gate, exact names, before any screenshot.
+    undef = undefined_function_calls(html)
+    if undef:
+        problems.append(
+            "JS calls undefined functions (not defined anywhere in the "
+            f"file): {undef}. Fix: define every function you call in the "
+            "same output, or remove the call. Do not invent function names.")
     # Identity: requested name or core feature must be present.
     name = str(spec.get("name", "")).strip()
     core = str(spec.get("core_feature", "")).strip()
@@ -562,6 +769,7 @@ def main():
                 + (ID_RULE + f"Locked ids: {locked_ids}\n\n" if locked_ids else
                    "Define every element id in the HTML first, then reference "
                    "only ids that exist in your HTML.\n\n")
+                + FUNCTION_RULE + "\n"
                 + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
                 + f"Lessons:\n{lessons()}\n\n"
                 "Rules: one self-contained HTML file, inline CSS/JS, mobile-first, "
@@ -577,7 +785,7 @@ def main():
                            "the request, never replace it with an unrelated "
                            f"app. Current index.html:\n{existing_html[:9000]}")
             if problems and attempt:
-                prompt += ("\n\n" + ID_RULE
+                prompt += ("\n\n" + ID_RULE + FUNCTION_RULE
                            + f"Locked ids: {locked_ids}\n"
                            "REPAIR ROUND: one prioritized focused fix. "
                            "Fix the FIRST/most important problem below, keep "
@@ -602,16 +810,16 @@ def main():
                 html = continue_html(extract_html(call_model(
                     "You are the lead builder. You write the whole core yourself.",
                     prompt, 6000)))
-            mark("tester", "working", f"בדיקה {attempt + 1} מכנית + ויזואלית")
-            # Mechanical QA and screenshot capture in parallel.
-            with ThreadPoolExecutor(max_workers=2) as ex:
-                f_mech = ex.submit(qa_gate, html, spec, locked_ids)
-                f_shots = ex.submit(
-                    screenshot_html, html,
-                    ROOT / "build-output" / "screenshots")
-                problems = f_mech.result()
+            mark("tester", "working", f"בדיקה {attempt + 1} מכנית, אז ויזואלית")
+            # Mechanical/static QA FIRST (ids, undefined functions, ...).
+            # Screenshot only when it passes: no point rendering, judging
+            # or spending vision quota on code that statically cannot run.
+            problems = qa_gate(html, spec, locked_ids)
+            shot_paths, console_errors = [], []
+            if not problems:
                 try:
-                    shot_paths, console_errors = f_shots.result()
+                    shot_paths, console_errors = screenshot_html(
+                        html, ROOT / "build-output" / "screenshots")
                 except Exception as e:
                     shot_paths, console_errors = [], [f"screenshot failed: {e}"]
                     print("screenshot capture failed:", e)
