@@ -10,6 +10,14 @@
    "type": "platform"
   },
   {
+   "name": "stress_testcity",
+   "he": "עיר חיה",
+   "desc": "סימולציית תושבים, כלכלה ומזג אוויר",
+   "type": "site",
+   "repo": "stress_testcity",
+   "site": "https://ohad-apps.github.io/stress_testcity/"
+  },
+  {
    "name": "evolution-lab",
    "he": "מעבדת אבולוציה",
    "desc": "יצורים צבעוניים עם מוח קטן, תורשה ומוטציות, טורפים וגרפים חיים. (פורסם בלי שיפוט ויזואלי: שופט NVIDIA החזיר 503, באישור הבעלים)",
