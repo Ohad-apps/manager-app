@@ -481,7 +481,7 @@
    "cause": "vision model 503/unavailable after retry",
    "fix": "reported skipped in status/meta, not passed",
    "check": "visual-skipped flag; screenshots in artifacts",
-   "count": 1,
+   "count": 2,
    "date": "2026-12-29"
   },
   {
