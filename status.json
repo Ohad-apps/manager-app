@@ -17,8 +17,8 @@
    "note": "מעבר 2: JS בלבד מול HTML נעול"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 3 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "JS syntax error (node --check): SyntaxError: Unexpected end of input. Fix the sy"
   },
   "critic": {
    "state": "idle",
