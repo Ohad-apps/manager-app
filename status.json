@@ -32,8 +32,8 @@
    "note": "מעבר 2: JS בלבד מול HTML נעול"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 2 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "canvas #habitChart is blank/near-empty (0 colors after load + clicks); the main "
   },
   "critic": {
    "state": "idle",
