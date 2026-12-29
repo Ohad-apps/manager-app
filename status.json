@@ -17,8 +17,8 @@
    "note": "בונה JS לתוך שלד המעצב"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 1 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "JS references missing element ids (not in HTML, locked mockup ids are ['app-cont"
   },
   "critic": {
    "state": "idle",
