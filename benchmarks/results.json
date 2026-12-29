@@ -61,6 +61,25 @@
    "judge": "unknown",
    "plan_type": null,
    "run_conclusion": "failure"
+  },
+  {
+   "benchmark": "dashboard",
+   "issue": 5,
+   "run_id": 52566279624,
+   "date": "2026-12-29T16:41:11Z",
+   "source": "benchmark.py",
+   "result": "fail",
+   "stage": "publish",
+   "jobs": {
+    "resolve": "success",
+    "preflight": "success",
+    "build": "success",
+    "publish": "failure"
+   },
+   "requests": 17,
+   "judge": "skipped",
+   "plan_type": "web",
+   "run_conclusion": "failure"
   }
  ]
 }
