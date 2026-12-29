@@ -230,6 +230,17 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-022",
+   "project": "manager-app/evolution-lab",
+   "category": "qa-missing-ids",
+   "error": "builder JS referenced 15 element ids absent from its own HTML (run 52463037169); repairs never closed the gap",
+   "cause": "builder invented ids in JS without creating the elements; no canonical id list from the mockup",
+   "fix": "designer mockup defines all ids; pipeline extracts and locks the list; builder/repair use only locked ids, new element only with HTML element in same output",
+   "check": "mechanical QA fails immediately naming exact missing ids (getElementById + querySelector), duplicate ids fail; dry tests in test_pipeline.py",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
