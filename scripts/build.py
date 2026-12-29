@@ -783,11 +783,12 @@ def screenshot_html(html, out_dir, interact=False):
                     canvases = page.evaluate(CANVAS_CHECK_JS)
                     print("canvas pixel check:", canvases)
                     for cv in canvases:
-                        if "error" not in cv and cv["colors"] <= 1:
+                        if "error" not in cv and cv["colors"] <= 5:
                             problems.append(
-                                f"canvas #{cv['id']} is blank "
+                                f"canvas #{cv['id']} is blank/near-empty "
                                 f"({cv['colors']} colors after load + clicks); "
-                                "the main visual area draws nothing")
+                                "the main visual area must show rich "
+                                "visible content, not a few dots")
                 except Exception as e:
                     print("interaction test failed (noted, not fatal):", e)
                 new_errors = errors[before:]
