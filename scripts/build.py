@@ -727,6 +727,7 @@ def screenshot_html(html, out_dir, interact=False):
                         "input[type=submit]")
                     clicked = 0
                     for b in buttons[:14]:
+                        label = ""
                         try:
                             label = (b.inner_text(timeout=500) or "").strip()
                             if any(s in label.lower() for s in SKIP_CLICK):
@@ -1125,7 +1126,8 @@ def main():
             # or spending vision quota on code that statically cannot run.
             # Candidate always saved as artifact for diagnosis, even
             # when QA fails (publish only uses it on BUILD OK).
-            cand = ROOT / "build-output"; cand.mkdir(exist_ok=True)
+            cand = ROOT / "build-output" / "screenshots"
+            cand.mkdir(parents=True, exist_ok=True)
             (cand / "candidate.html").write_text(html)
             problems = qa_gate(html, spec, locked_ids)
             shot_paths, console_errors = [], []
