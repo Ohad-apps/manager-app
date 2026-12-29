@@ -57,6 +57,11 @@ reported as skipped, never as passed.
   Vision 503 after one retry = visual QA + critic SKIPPED, never passed;
   existing-repo upgrade with skipped critic holds publish for review.
   A bot comment template is not proof the critic ran.
+- Locked element ids: the designer mockup gives every canvas/control/stat/
+  panel a unique id; the pipeline extracts that canonical list and the
+  builder's JS may use only those ids. A new element is allowed only when
+  added to the HTML in the same output. Mechanical QA fails immediately
+  naming the exact missing ids; duplicate ids fail too.
 - GITHUB_TOKEN pushes don't trigger workflows: Pages deploy is dispatched
   explicitly; PAT pushes do trigger, so bot commits carry `[skip ci]`.
   Status is read from raw `main`. Fetch/rebase retry on bot pushes.
