@@ -17,8 +17,8 @@
    "note": "503 על תמונת מוקאפ, בונה בלי תמונה"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 1 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "runtime JS errors in rendered page: ['foods is not iterable', 'foods is not iter"
   },
   "critic": {
    "state": "idle",
