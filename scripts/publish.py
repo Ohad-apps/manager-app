@@ -214,12 +214,19 @@ def main():
     dest0 = meta.get("destination") or {}
     gallery = {p.get("repo", "").split("/")[-1] for p in
                json.loads((ROOT / "projects.json").read_text())["projects"]}
-    if meta.get("critic_skipped") and (meta.get("existing_app")
-            or dest0.get("repo") in gallery):
+    # Owner policy 2026-12-29: visual judge skipped = publish held for
+    # new repos too (living-city published unjudged and looked poor).
+    # Only an explicit one-time owner approval flag overrides, and the
+    # unjudged state is then marked in the issue comment below.
+    unjudged_approved = os.environ.get(
+        "ALLOW_UNJUDGED_PUBLISH", "").strip() in ("1", "true", "yes")
+    if meta.get("critic_skipped") and not unjudged_approved:
         raise RuntimeError(
-            "critic was SKIPPED on an existing-repo upgrade: publish held "
-            "for Ohad's review (mechanical QA alone never overwrites a "
-            "live app). Resend the request to retry.")
+            "visual judge/critic was SKIPPED (vision model unavailable): "
+            "publish held for Ohad's review for new and existing repos "
+            "alike; mechanical QA alone never publishes. Candidate "
+            "screenshots are in the build-output artifact. Rerun to "
+            "retry the judge, or approve one-time unjudged publish.")
     html = (ROOT / "build-output" / "index.html").read_text()
     task = meta["task"]
     dest = resolve_effective(meta.get("destination") or parse_destination(BODY, TITLE))
@@ -287,7 +294,9 @@ def main():
             f"- ריפו: https://github.com/Ohad-apps/{name}\n"
             f"- {pages_note}\n"
             f"- ביקורת המבקר:\n{meta['critique']}\n\n"
-            "בדיקות מכניות עברו. לא נבדק על מכשיר אמיתי. "
+            + ("פורסם בלי שיפוט ויזואלי באישור חד־פעמי של הבעלים "
+               "(השופט דולג, לא עבר). " if meta.get("critic_skipped") else "")
+            + "בדיקות מכניות עברו. לא נבדק על מכשיר אמיתי. "
             "האתר יכול לקחת דקה לעלות ב־Pages.")
     print("PUBLISHED", name, dest["mode"])
     return 0
