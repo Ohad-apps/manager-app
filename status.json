@@ -17,8 +17,8 @@
    "note": "תיקון 1"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 2 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "controls exist but none could be clicked (canvas/overlay likely covers them); fi"
   },
   "critic": {
    "state": "idle",
