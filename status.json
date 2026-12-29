@@ -32,8 +32,8 @@
    "note": "OpenCode בונה"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 1 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "opencode produced no JavaScript; opencode did not produce index.html; opencode d"
   },
   "critic": {
    "state": "idle",
