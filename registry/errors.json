@@ -593,6 +593,28 @@
    "check": "visual-skipped flag; screenshots in artifacts",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-055",
+   "project": "manager-app/bussdrive",
+   "category": "qa",
+   "error": "QA gate: no control visible in the mobile first viewport; controls are below the fold (mobile-first layout broken)",
+   "cause": "builder output failed mechanical/identity QA",
+   "fix": "bounded repairs exhausted, visible stop",
+   "check": "identity + mechanical QA gate before publish",
+   "count": 1,
+   "date": "2026-12-29"
+  },
+  {
+   "id": "E-056",
+   "project": "manager-app/bussdrive",
+   "category": "pipeline",
+   "error": "QA gate failed after repairs: no control visible in the mobile first viewport; controls are below the fold (mobile-first layout broken)",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
