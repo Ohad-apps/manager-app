@@ -263,6 +263,17 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-025",
+   "project": "manager-app/evolution-lab",
+   "category": "qa-undefined-functions",
+   "error": "Builder called functions it never defined (inspectorClose in onclick, then randomDNA after repair); runtime gate caught it only after screenshot",
+   "cause": "Same name-invention weakness as missing ids, one layer up; repairs introduced new undefined names",
+   "fix": "Static function gate in qa_gate before screenshot: bare calls must be defined in file (builtins/methods/declared vars/params pass), exact undefined names listed; builder+repair prompts carry FUNCTION_RULE",
+   "check": "undefined_function_calls dry tests: defined passes, undefined fails exact, builtin/method/handler/string-noise pass; no false positives on live evolution-lab HTML",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
