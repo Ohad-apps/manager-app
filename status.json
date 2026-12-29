@@ -1,16 +1,27 @@
 {
- "updated": "2026-12-29 12:34 UTC",
- "issue": 3,
- "task": "בנה עיר חיה בעברית RTL. מאות תושבים נעים בין בתים, עבודה וחנות, עם כסף, רעב ואוש",
- "requests": 1,
+ "updated": "2026-12-29 13:00 UTC",
+ "issue": 5,
+ "task": "בנה דשבורד מעקב הרגלים בעברית RTL עם גרף שבועי וסימון יומי",
+ "requests": 0,
+ "plan": null,
+ "rate": {
+  "limit_rpm": 40,
+  "bucket_capacity": 2.0,
+  "refill_per_minute": 38.0,
+  "tokens_available": 2.0,
+  "admitted": 0,
+  "total_wait_s": 0.0,
+  "observed_rpm": 0,
+  "peak_rpm": 0
+ },
  "agents": {
   "researcher": {
    "state": "working",
-   "note": "מפרט (במקביל למעצב)"
+   "note": "בדיקת חיים למודל"
   },
   "designer": {
-   "state": "working",
-   "note": "מוקאפ (במקביל לחוקר)"
+   "state": "idle",
+   "note": ""
   },
   "lead": {
    "state": "idle",
