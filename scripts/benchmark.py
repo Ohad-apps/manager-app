@@ -5,8 +5,8 @@ Fixed tasks in benchmarks/benchmarks.json. Dispatches the manager
 build workflow SEQUENTIALLY (one build at a time, shared 40 RPM),
 waits for each run, and records pass/fail stage, model requests and
 judge-skip into benchmarks/results.json. A benchmark passes only if
-publish succeeds AND the visual judge actually ran (skipped judge
-blocks publish in publish.py, so an unjudged publish cannot pass).
+publish succeeds AND the visual judge actually ran (owner policy
+publishes unjudged on judge 503, marked; that is never a pass here).
 
 Usage:
   benchmark.py --list
@@ -228,7 +228,7 @@ def classify(run_id, issue, since_iso):
                 judge = "ran"
     passed = job_state.get("publish") == "success" and judge != "skipped"
     if job_state.get("publish") == "success" and judge == "skipped":
-        stage = "judge-skipped-published"  # must never happen; flag it
+        stage = "judge-skipped-published"  # published unjudged; not a pass
     return {"result": "pass" if passed else "fail", "stage": stage,
             "jobs": job_state, "requests": requests,
             "judge": judge, "plan_type": plan_type}
