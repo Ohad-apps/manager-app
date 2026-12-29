@@ -686,6 +686,40 @@ def assemble(pass1_html, js_code):
     return base + script
 
 
+
+def js_incomplete(js):
+    """Truncated JS detection: unbalanced brackets in code (strings and
+    comments stripped). Pass-2 JS hit the token budget mid-file in
+    living-city run 52518887049: 22.7k chars, SyntaxError unexpected
+    end of input, and JS repairs rewrote the same oversized file."""
+    code = _strip_js_noise(js or "")
+    depth = {"{": 0, "(": 0, "[": 0}
+    pairs = {"}": "{", ")": "(", "]": "["}
+    for ch in code:
+        if ch in depth:
+            depth[ch] += 1
+        elif ch in pairs:
+            depth[pairs[ch]] -= 1
+    return any(v > 0 for v in depth.values())
+
+
+def continue_js(js):
+    """Continue truncated JS from the cut point, bounded, no restart
+    (same proven pattern as continue_html)."""
+    for i in range(2):
+        if not js_incomplete(js):
+            return js
+        print(f"JS truncated ({len(js)} chars); continuation {i+1}/2")
+        more = call_model(
+            "Continue this JavaScript exactly from the cut point. "
+            "Output ONLY the continuation JS, no repetition, no HTML, "
+            "close every open block. Keep it as short as possible.",
+            f"JS ends with:\n{js[-1500:]}", 4000)
+        more = extract_js(more) or re.sub(
+            r"^```(?:js|javascript)?|```$", "", more.strip(), flags=re.M)
+        js += "\n" + more
+    return js
+
 def pass1_problems(html, spec, locked_ids):
     problems = []
     if re.search(r"<script[^>]*>\s*\S", html or "", re.I):
@@ -1189,8 +1223,9 @@ def main():
                 + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""))
             text = call_model(
                 "You are the lead builder, pass 2: JavaScript only, "
-                "against locked HTML.", prompt, 7000, max_http_retries=2)
-            return extract_js(text)
+                "against locked HTML. Keep JS compact: under 600 lines.",
+                prompt, 9000, max_http_retries=2)
+            return continue_js(extract_js(text))
 
         pass1_html, js_code, html = "", "", ""
         problems = ["not built yet"]
