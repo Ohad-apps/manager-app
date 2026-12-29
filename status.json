@@ -17,8 +17,8 @@
    "note": "503 על תמונת מוקאפ, בונה בלי תמונה"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 3 מכנית + ויזואלית"
+   "state": "failed",
+   "note": "runtime JS errors in rendered page: ['randomDNA is not defined', 'randomDNA is n"
   },
   "critic": {
    "state": "idle",
