@@ -1,23 +1,23 @@
 {
- "updated": "2026-12-29 16:38 UTC",
+ "updated": "2026-12-29 16:42 UTC",
  "issue": 5,
  "task": "בנה דשבורד מעקב הרגלים בעברית RTL עם גרף שבועי וסימון יומי",
- "requests": 3,
+ "requests": 0,
  "plan": null,
  "rate": {
   "limit_rpm": 40,
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
   "tokens_available": 2.0,
-  "admitted": 3,
+  "admitted": 0,
   "total_wait_s": 0.0,
-  "observed_rpm": 1,
-  "peak_rpm": 3
+  "observed_rpm": 0,
+  "peak_rpm": 0
  },
  "agents": {
   "researcher": {
-   "state": "failed",
-   "note": "orchestrator plan invalid after one repair, visible stop (no build): plan leaks "
+   "state": "working",
+   "note": "בדיקת חיים למודל"
   },
   "designer": {
    "state": "idle",
