@@ -15,13 +15,13 @@
   "tokens_available": 2.0,
   "admitted": 2,
   "total_wait_s": 0.0,
-  "observed_rpm": 1,
+  "observed_rpm": 0,
   "peak_rpm": 2
  },
  "agents": {
   "researcher": {
    "state": "working",
-   "note": "תוכנית: game-web, קורא קבצים מצורפים"
+   "note": "מפרט (במקביל למעצב)"
   },
   "designer": {
    "state": "idle",
