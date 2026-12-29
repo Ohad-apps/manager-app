@@ -1,54 +1,54 @@
 {
-    "benchmarks": [
-        {
-            "acceptance": [
-                "plan project_type is web or game-web with canvas-simulation skill",
-                "mechanical QA passes: locked ids exist, no undefined functions, JS syntax valid",
-                "Playwright interaction passes with no runtime JS errors after clicks",
-                "canvas is non-blank (pixel check) on iPhone and desktop screenshots",
-                "visual judge runs (not skipped) and scores >= 6 with no critical defect",
-                "publish succeeds and https://ohad-apps.github.io/evolution-lab/ serves the new build"
-            ],
-            "difficulty": "hard",
-            "id": "evolution",
-            "issue": 1,
-            "kind": "canvas-simulation",
-            "repo": "evolution-lab"
-        },
-        {
-            "acceptance": [
-                "plan project_type is web or game-web with canvas-simulation skill",
-                "mechanical QA passes: locked ids exist, no undefined functions, JS syntax valid",
-                "Playwright interaction passes with no runtime JS errors after clicks",
-                "canvas is non-blank (pixel check) on iPhone and desktop screenshots",
-                "visual judge runs (not skipped) and scores >= 6 with no critical defect",
-                "publish succeeds and https://ohad-apps.github.io/stress_testcity/ serves the new build"
-            ],
-            "difficulty": "hard",
-            "id": "city",
-            "issue": 3,
-            "kind": "canvas-simulation",
-            "repo": "stress_testcity"
-        },
-        {
-            "acceptance": [
-                "plan project_type is web with dashboard skill",
-                "mechanical QA passes: locked ids exist, no undefined functions, JS syntax valid",
-                "Playwright interaction passes: habit buttons clickable, no runtime JS errors",
-                "visual judge runs (not skipped) and scores >= 6 with no critical defect",
-                "publish succeeds and https://ohad-apps.github.io/benchmark-dashboard/ serves the new build"
-            ],
-            "create_issue": {
-                "body": "Type: website\nDestination: NEW repo Ohad-apps/benchmark-dashboard (create exactly this name; if taken, stop visibly)\n<!-- manager-destination\n{\"mode\":\"new\",\"repo\":\"benchmark-dashboard\"}\n-->\n\n## Request\n\u05d1\u05e0\u05d4 \u05d3\u05e9\u05d1\u05d5\u05e8\u05d3 \u05de\u05e2\u05e7\u05d1 \u05d4\u05e8\u05d2\u05dc\u05d9\u05dd \u05e7\u05d8\u05df \u05d1\u05e2\u05d1\u05e8\u05d9\u05ea RTL: \u05e8\u05e9\u05d9\u05de\u05ea 5 \u05d4\u05e8\u05d2\u05dc\u05d9\u05dd \u05e2\u05dd \u05db\u05e4\u05ea\u05d5\u05e8 \u05e1\u05d9\u05de\u05d5\u05df \u05dc\u05d4\u05d9\u05d5\u05dd, \u05d0\u05d7\u05d5\u05d6 \u05d4\u05e9\u05dc\u05de\u05d4 \u05d9\u05d5\u05de\u05d9 \u05d2\u05d3\u05d5\u05dc, \u05d2\u05e8\u05e3 \u05e2\u05de\u05d5\u05d3\u05d5\u05ea \u05e9\u05dc 7 \u05d4\u05d9\u05de\u05d9\u05dd \u05d4\u05d0\u05d7\u05e8\u05d5\u05e0\u05d9\u05dd \u05e9\u05de\u05ea\u05e2\u05d3\u05db\u05df \u05db\u05e9\u05de\u05e1\u05de\u05e0\u05d9\u05dd, \u05db\u05e4\u05ea\u05d5\u05e8 \u05d0\u05d9\u05e4\u05d5\u05e1 \u05e9\u05d1\u05d5\u05e2, \u05d5\u05e9\u05de\u05d9\u05e8\u05d4 \u05d0\u05d5\u05d8\u05d5\u05de\u05d8\u05d9\u05ea \u05d1\u05d3\u05e4\u05d3\u05e4\u05df. \u05de\u05d5\u05d1\u05d9\u05d9\u05dc \u05e7\u05d5\u05d3\u05dd, \u05e4\u05e7\u05d3\u05d9\u05dd \u05d2\u05d3\u05d5\u05dc\u05d9\u05dd, \u05d1\u05dc\u05d9 \u05e0\u05ea\u05d5\u05e0\u05d9\u05dd \u05de\u05d5\u05de\u05e6\u05d0\u05d9\u05dd \u05de\u05d4\u05d0\u05d9\u05e0\u05d8\u05e8\u05e0\u05d8 \u2014 \u05e0\u05ea\u05d5\u05e0\u05d9 \u05d3\u05d5\u05d2\u05de\u05d4 \u05de\u05e7\u05d5\u05de\u05d9\u05d9\u05dd \u05d1\u05dc\u05d1\u05d3.\n\n## Attachments\nAttach PDF/images/text files HERE in this GitHub issue (drag or paste into the text box). The team downloads and reads them (vision intake).\n",
-                "title": "[manager] \u05d1\u05e0\u05d4 \u05d3\u05e9\u05d1\u05d5\u05e8\u05d3 \u05de\u05e2\u05e7\u05d1 \u05d4\u05e8\u05d2\u05dc\u05d9\u05dd \u05d1\u05e2\u05d1\u05e8\u05d9\u05ea RTL \u05e2\u05dd \u05d2\u05e8\u05e3 \u05e9\u05d1\u05d5\u05e2\u05d9 \u05d5\u05e1\u05d9\u05de\u05d5\u05df \u05d9\u05d5\u05de\u05d9"
-            },
-            "difficulty": "small",
-            "id": "dashboard",
-            "issue": null,
-            "kind": "dashboard",
-            "repo": "benchmark-dashboard"
-        }
-    ],
-    "note": "Fixed internal benchmark set (SWE-bench style, RESEARCH.md). Run after platform changes; record pass/fail stage, model requests, judge-skip. A benchmark passes only if the build publishes with the visual judge actually run (skipped judge = not a pass). Sequential dispatch only: one build at a time, under the shared 40 requests/minute limit.",
-    "version": 1
+ "benchmarks": [
+  {
+   "acceptance": [
+    "plan project_type is web or game-web with canvas-simulation skill",
+    "mechanical QA passes: locked ids exist, no undefined functions, JS syntax valid",
+    "Playwright interaction passes with no runtime JS errors after clicks",
+    "canvas is non-blank (pixel check) on iPhone and desktop screenshots",
+    "visual judge runs (not skipped) and scores >= 6 with no critical defect",
+    "publish succeeds and https://ohad-apps.github.io/evolution-lab/ serves the new build"
+   ],
+   "difficulty": "hard",
+   "id": "evolution",
+   "issue": 1,
+   "kind": "canvas-simulation",
+   "repo": "evolution-lab"
+  },
+  {
+   "acceptance": [
+    "plan project_type is web or game-web with canvas-simulation skill",
+    "mechanical QA passes: locked ids exist, no undefined functions, JS syntax valid",
+    "Playwright interaction passes with no runtime JS errors after clicks",
+    "canvas is non-blank (pixel check) on iPhone and desktop screenshots",
+    "visual judge runs (not skipped) and scores >= 6 with no critical defect",
+    "publish succeeds and https://ohad-apps.github.io/stress_testcity/ serves the new build"
+   ],
+   "difficulty": "hard",
+   "id": "city",
+   "issue": 3,
+   "kind": "canvas-simulation",
+   "repo": "stress_testcity"
+  },
+  {
+   "acceptance": [
+    "plan project_type is web with dashboard skill",
+    "mechanical QA passes: locked ids exist, no undefined functions, JS syntax valid",
+    "Playwright interaction passes: habit buttons clickable, no runtime JS errors",
+    "visual judge runs (not skipped) and scores >= 6 with no critical defect",
+    "publish succeeds and https://ohad-apps.github.io/benchmark-dashboard/ serves the new build"
+   ],
+   "create_issue": {
+    "body": "Type: website\nDestination: NEW repo Ohad-apps/benchmark-dashboard (create exactly this name; if taken, stop visibly)\n<!-- manager-destination\n{\"mode\":\"new\",\"repo\":\"benchmark-dashboard\"}\n-->\n\n## Request\nבנה דשבורד מעקב הרגלים קטן בעברית RTL: רשימת 5 הרגלים עם כפתור סימון להיום, אחוז השלמה יומי גדול, גרף עמודות של 7 הימים האחרונים שמתעדכן כשמסמנים, כפתור איפוס שבוע, ושמירה אוטומטית בדפדפן. מובייל קודם, פקדים גדולים, בלי נתונים מומצאים מהאינטרנט — נתוני דוגמה מקומיים בלבד.\n\n## Attachments\nAttach PDF/images/text files HERE in this GitHub issue (drag or paste into the text box). The team downloads and reads them (vision intake).\n",
+    "title": "[manager] בנה דשבורד מעקב הרגלים בעברית RTL עם גרף שבועי וסימון יומי"
+   },
+   "difficulty": "small",
+   "id": "dashboard",
+   "issue": 4,
+   "kind": "dashboard",
+   "repo": "benchmark-dashboard"
+  }
+ ],
+ "note": "Fixed internal benchmark set (SWE-bench style, RESEARCH.md). Run after platform changes; record pass/fail stage, model requests, judge-skip. A benchmark passes only if the build publishes with the visual judge actually run (skipped judge = not a pass). Sequential dispatch only: one build at a time, under the shared 40 requests/minute limit.",
+ "version": 1
 }
