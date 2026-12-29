@@ -181,3 +181,27 @@ pub = (Path(__file__).resolve().parent / "publish.py").read_text()
 assert "ALLOW_UNJUDGED_PUBLISH" in pub
 assert "existing_app" not in pub.split("unjudged_approved")[1].split("html =")[0]
 print("unjudged-publish policy tests OK")
+
+# Two-pass builder (owner 2026-12-29): pass1 HTML/CSS only validated,
+# pass2 JS only, pipeline assembles; repairs JS-only unless HTML defect.
+p1 = mockup  # static, locked ids, no JS
+assert build.pass1_problems(p1, spec, locked) == [], \
+    build.pass1_problems(p1, spec, locked)
+p1_js = p1.replace("</body>", "<script>let a=1;</script></body>")
+assert any("JavaScript" in x for x in build.pass1_problems(p1_js, spec, locked))
+p1_handler = p1.replace("<button", '<button onclick="tick()"')
+assert any("handlers" in x for x in build.pass1_problems(p1_handler, spec, locked))
+p1_missing = p1.replace(' id="statsChart"', "")
+assert any("missing locked" in x and "statsChart" in x
+           for x in build.pass1_problems(p1_missing, spec, locked))
+js = build.extract_js("```js\nfunction tick(){}\ntick();\n```")
+assert js.startswith("function tick")
+assembled = build.assemble(p1_js, js)
+assert assembled.count("<script>") == 1 and "let a=1" not in assembled
+assert build.qa_gate(assembled, spec, locked) == [], \
+    build.qa_gate(assembled, spec, locked)
+assert build.html_defect(["pass1 HTML missing locked mockup ids: ['x']"])
+assert build.html_defect(["no control visible in the mobile first viewport"])
+assert not build.html_defect(["JS calls undefined functions: ['draw']"])
+assert not build.html_defect(["canvas #simCanvas is blank/near-empty"])
+print("two-pass builder tests OK")
