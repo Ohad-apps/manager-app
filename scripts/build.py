@@ -253,8 +253,37 @@ def continue_html(html):
     return html
 
 
-def qa_gate(html, spec):
-    """Mechanical + identity + content QA."""
+def extract_ids(html):
+    """Canonical element-id list from designer mockup (order preserved)."""
+    seen, out = set(), []
+    for i in re.findall(r'id=["\']([^"\']+)["\']', html or ""):
+        if i not in seen:
+            seen.add(i); out.append(i)
+    return out
+
+
+def js_id_refs(html):
+    """Every element id the JS looks up: getElementById + querySelector('#x')."""
+    refs = set(re.findall(r"getElementById\(['\"]([^'\"]+)['\"]\)", html or ""))
+    refs |= set(re.findall(
+        r"querySelector(?:All)?\(['\"]#([A-Za-z][\w-]*)['\"]\)", html or ""))
+    return refs
+
+
+ID_RULE = (
+    "LOCKED ELEMENT IDS: the designer mockup defines the canonical id list "
+    "below. In JavaScript use ONLY ids from this list. A new element is "
+    "allowed ONLY if you add the element with that id to the HTML in the "
+    "same output, so the HTML element and the JS reference appear together. "
+    "NEVER reference an id in JS that does not exist as an element in your "
+    "own HTML. Before finishing, check every getElementById/querySelector "
+    "call against your HTML ids one by one.\n")
+
+
+def qa_gate(html, spec, locked_ids=None):
+    """Mechanical + identity + content QA. locked_ids = canonical id list
+    extracted from the designer mockup; JS may reference a new id only when
+    the element itself was added to the HTML in the same output."""
     problems = []
     low = (html or "").lower()
     if len(html) < 800:
@@ -286,11 +315,19 @@ def qa_gate(html, spec):
         problems.append("unbalanced <script> tags")
     # Runtime crash class: JS referencing element ids that do not exist
     # (evolution-lab 2026-12-28: resetBtn vs btnReset, QA passed, app dead).
-    ids = set(re.findall(r'id=["\']([^"\']+)["\']', html))
-    refs = set(re.findall(r"getElementById\(['\"]([^'\"]+)['\"]\)", html))
+    ids = set(extract_ids(html))
+    refs = js_id_refs(html)
     missing = sorted(refs - ids)
     if missing:
-        problems.append(f"JS references missing element ids: {missing}")
+        problems.append(
+            "JS references missing element ids (not in HTML"
+            + (f", locked mockup ids are {sorted(locked_ids)}" if locked_ids else "")
+            + f"): {missing}. Fix: use a locked id, or add the element "
+            "with that id to the HTML in the same output.")
+    dupes = sorted({i for i in re.findall(r'id=["\']([^"\']+)["\']', html)
+                    if re.findall(r'id=["\']' + re.escape(i) + r'["\']', html).__len__() > 1})
+    if dupes:
+        problems.append(f"duplicate element ids in HTML: {dupes}")
     # Identity: requested name or core feature must be present.
     name = str(spec.get("name", "")).strip()
     core = str(spec.get("core_feature", "")).strip()
@@ -478,7 +515,13 @@ def main():
                 "mobile-first, Hebrew RTL if the request is Hebrew. "
                 "NO JavaScript logic, no interactivity. Restrained colors, "
                 "no gradients/glow, no generic AI-slop cards. This mockup "
-                "is the visual target the builder must match.",
+                "is the visual target the builder must match. "
+                "CRITICAL: give EVERY element the app will need a unique "
+                "descriptive camelCase id attribute: canvas, every button, "
+                "slider, select, stat value, chart, panel, modal, list. "
+                "These ids become the locked canonical list the builder's "
+                "JavaScript must use; an element without an id cannot be "
+                "wired up later.",
                 f"Request title: {TITLE}\n\n{BODY[:4000]}"
                 + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""),
                 6000)
@@ -486,6 +529,8 @@ def main():
             f_spec, f_mock = ex.submit(do_research), ex.submit(do_design)
             spec = f_spec.result()
             mockup_html = extract_html(f_mock.result())
+        locked_ids = extract_ids(mockup_html)
+        print(f"locked mockup ids ({len(locked_ids)}): {locked_ids}")
         mark("researcher", "done", "מפרט מוכן")
         design = {"mockup": "static HTML/CSS mockup screenshot is the target"}
         mockup_shot = None
@@ -514,6 +559,9 @@ def main():
                 f"Design: match the attached designer mockup screenshot "
                 f"(layout/colors/typography) as closely as possible.\n"
                 + (f"Mockup HTML:\n{mockup_html[:6000]}\n\n" if mockup_html else "\n")
+                + (ID_RULE + f"Locked ids: {locked_ids}\n\n" if locked_ids else
+                   "Define every element id in the HTML first, then reference "
+                   "only ids that exist in your HTML.\n\n")
                 + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
                 + f"Lessons:\n{lessons()}\n\n"
                 "Rules: one self-contained HTML file, inline CSS/JS, mobile-first, "
@@ -529,7 +577,9 @@ def main():
                            "the request, never replace it with an unrelated "
                            f"app. Current index.html:\n{existing_html[:9000]}")
             if problems and attempt:
-                prompt += ("\n\nREPAIR ROUND: one prioritized focused fix. "
+                prompt += ("\n\n" + ID_RULE
+                           + f"Locked ids: {locked_ids}\n"
+                           "REPAIR ROUND: one prioritized focused fix. "
                            "Fix the FIRST/most important problem below, keep "
                            "everything else working, do not redesign. "
                            f"Problems in priority order: {problems}\n"
@@ -555,7 +605,7 @@ def main():
             mark("tester", "working", f"בדיקה {attempt + 1} מכנית + ויזואלית")
             # Mechanical QA and screenshot capture in parallel.
             with ThreadPoolExecutor(max_workers=2) as ex:
-                f_mech = ex.submit(qa_gate, html, spec)
+                f_mech = ex.submit(qa_gate, html, spec, locked_ids)
                 f_shots = ex.submit(
                     screenshot_html, html,
                     ROOT / "build-output" / "screenshots")
@@ -633,7 +683,7 @@ def main():
             {"slug": slug, "task": task, "destination": dest,
              "existing_app": bool(existing_html), "critic_skipped": critic_skipped,
              "visual_qa": visual_verdict, "visual_skipped": visual_skipped,
-             "visual_repairs": visual_repairs,
+             "visual_repairs": visual_repairs, "locked_ids": locked_ids,
              "agent_results": results, "requests": REQUESTS["count"],
              "spec": json.dumps(spec, ensure_ascii=False, indent=1),
              "design": json.dumps(design, ensure_ascii=False, indent=1),
