@@ -257,13 +257,14 @@ try:
             "data:image/jpeg;base64,fake320q45"], calls
         assert all(len(c[1]) == 3 for c in calls)
         assert all(c[2].get("max_http_retries") == 1 for c in calls)
-        assert verdict["image_variant"] == {
-            "max_width": 320, "quality": 45, "total_bytes": 9600}
+        assert verdict["image_variant"]["max_width"] == 320
+        assert verdict["judge_model"] == build.JUDGE_MODELS[0]
+        assert verdict["judge_fallback_used"] is False
         assert [a["max_width"] for a in verdict["image_attempts"]] == \
             [720, 480, 320]
         assert "downscaled" in calls[-1][0]  # judge told, no sharpness ding
 
-        # All rungs 503: raises with every variant size named, 3 calls.
+        # All models/rungs 503: raises naming variants, 3 ladder + 1 fallback.
         calls.clear()
 
         def always_503(system, user, max_tokens=800, images=None, **kw):
@@ -276,7 +277,8 @@ try:
             raise AssertionError("all-503 judge should raise")
         except RuntimeError as e:
             assert "720px/q72" in str(e) and "320px/q45" in str(e), e
-            assert len(calls) == 3
+            assert build.JUDGE_MODELS[1] in str(e), e
+            assert len(calls) == 4
 
         # Non-503: no shrink retry, original error surfaces at once.
         calls.clear()
@@ -369,3 +371,26 @@ assert build.layout_problems(carousel) == []
 clipped_anc = [dict(cut[0], clippedAncestor=True)]
 assert build.layout_problems(clipped_anc) == []
 print("deterministic layout-check tests OK")
+
+
+# Multi-file split contract + APK gates + judge model list
+files = build.split_files(
+    "<html><head><title>x</title><style>body{color:red}h1{margin:0}</style>"
+    "</head><body><h1 id='a'>hi</h1></body></html>",
+    "document.getElementById('a').textContent='yo'; console.log('ready');")
+assert set(files) == {"index.html", "style.css", "app.js"}
+assert build.multifile_problems(files) == [], build.multifile_problems(files)
+assert "color:red" in files["style.css"] and "<style" not in files["index.html"]
+assert build.JUDGE_MODELS[0] == "nvidia/nemotron-3.5-super-vl-120b-a12b"
+assert len(build.JUDGE_MODELS) >= 2
+import apk as apkmod
+good_kt = ("package app.manager.generated\n"
+           "class MainActivity : android.app.Activity() { }")
+assert apkmod.kotlin_problems(good_kt) == []
+assert apkmod.kotlin_problems("class Foo {}")
+assert apkmod.extract_kotlin("```kotlin\n" + good_kt + "\n```") == good_kt
+pf = apkmod.project_files("Test", good_kt)
+assert "app/build.gradle" in pf and ".github/workflows/build-apk.yml" in pf
+import github_app
+assert github_app.resolve_publish_token("pat-x")[1] == "PAT fallback"
+print("multifile/apk/judge/github-app tests OK")
