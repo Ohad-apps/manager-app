@@ -90,3 +90,13 @@ calls. Failure lists the exact undefined names. Builder and repair
 prompts carry the same rule: no invented names, check every bare call
 against your definitions before finishing. Mechanical QA now runs first;
 screenshot/judge only when it passes.
+
+## Skeleton-first: builder writes JS only (builder-whole-file-rewrite)
+evolution-lab 2026-12-29: whole-file rewrites invented 15 element ids,
+then undefined functions; each repair rewrote everything and introduced
+new names. Fix: designer mockup is the locked HTML/CSS skeleton, lead
+builder outputs ONLY JavaScript (+ optional CSS overrides), pipeline
+injects it before </body>. Layout/ids cannot drift; repairs are JS-only
+small diffs. Plus node --check syntax gate, Playwright interaction test
+(click buttons/canvas, errors after clicks fail), canvas pixel check
+(blank canvas fails without the judge), judge images downscaled 720px.
