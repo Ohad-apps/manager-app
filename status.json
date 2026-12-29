@@ -17,8 +17,8 @@
    "note": "503 על תמונת מוקאפ, בונה בלי תמונה"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 3 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "JS calls undefined functions (not defined anywhere in the file): ['background', "
   },
   "critic": {
    "state": "idle",
