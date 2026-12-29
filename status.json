@@ -32,8 +32,8 @@
    "note": "OpenCode בונה"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 1 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "style.css unbalanced braces"
   },
   "critic": {
    "state": "idle",
