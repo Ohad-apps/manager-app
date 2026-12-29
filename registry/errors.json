@@ -340,6 +340,28 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-032",
+   "project": "manager-app/evolution-lab",
+   "category": "qa",
+   "error": "QA gate: JS references missing element ids (not in HTML, locked mockup ids are ['app-container', 'brain-nodes-container', 'btn-close-inspector', 'btn-load', 'btn-pause', 'btn-reset', 'btn-s",
+   "cause": "builder output failed mechanical/identity QA",
+   "fix": "bounded repairs exhausted, visible stop",
+   "check": "identity + mechanical QA gate before publish",
+   "count": 1,
+   "date": "2026-12-29"
+  },
+  {
+   "id": "E-033",
+   "project": "manager-app/evolution-lab",
+   "category": "pipeline",
+   "error": "QA gate failed after repairs: JS references missing element ids (not in HTML, locked mockup ids are ['app-container', 'brain-nodes-container', 'btn-close-inspector', 'btn-load', 'btn-pause', 'btn-rese",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
