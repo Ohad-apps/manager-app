@@ -1,35 +1,31 @@
 {
- "updated": "2026-12-29 18:41 UTC",
+ "updated": "2026-12-29 18:43 UTC",
  "issue": 6,
  "task": "בנה משחק נהג אוטובוס מורכב לאייפון בעברית RTL עם הגה מסתובב במגע",
- "requests": 4,
- "plan": {
-  "project_type": "game-web",
-  "genre_skill": "game",
-  "estimated_requests": 12
- },
+ "requests": 0,
+ "plan": null,
  "rate": {
   "limit_rpm": 40,
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
   "tokens_available": 2.0,
-  "admitted": 4,
+  "admitted": 0,
   "total_wait_s": 0.0,
   "observed_rpm": 0,
-  "peak_rpm": 2
+  "peak_rpm": 0
  },
  "agents": {
   "researcher": {
-   "state": "done",
-   "note": "מפרט מוכן"
+   "state": "working",
+   "note": "בדיקת חיים למודל"
   },
   "designer": {
-   "state": "done",
-   "note": "מוקאפ מוכן ומצולם"
+   "state": "idle",
+   "note": ""
   },
   "lead": {
-   "state": "failed",
-   "note": "opencode silent 240s (watchdog), steps=3"
+   "state": "idle",
+   "note": ""
   },
   "tester": {
    "state": "idle",
