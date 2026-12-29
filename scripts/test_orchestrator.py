@@ -18,7 +18,7 @@ GOOD = {
     "implementation_order": ["state + storage", "render habits",
                              "wire buttons", "chart + reset"],
     "risks": ["chart ids must match HTML"],
-    "estimated_requests": 9,
+    "estimated_requests": 12,
     "rationale": "small Hebrew RTL dashboard, browser only",
 }
 assert orch.validate_plan(GOOD, "web") == []
@@ -111,7 +111,7 @@ print("rate bucket thread tests OK")
 problems = bench.validate_defs()
 assert problems == [], problems
 defs = bench.load_defs()
-assert [b["id"] for b in defs] == ["evolution", "city", "dashboard"]
+assert [b["id"] for b in defs] == ["evolution", "city", "dashboard", "hebrew-complex"]
 assert defs[0]["issue"] == 1 and defs[1]["issue"] == 3
 assert defs[2]["repo"] == "benchmark-dashboard"
 assert all(len(b["acceptance"]) >= 5 for b in defs)
