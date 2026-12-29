@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-29 09:44 UTC",
+ "updated": "2026-12-29 09:46 UTC",
  "issue": 1,
  "task": "בנה מעבדת אבולוציה בעברית RTL. מאות יצורים צבעוניים שוחים במסך, כל אחד עם מוח קט",
- "requests": 4,
+ "requests": 5,
  "agents": {
   "researcher": {
    "state": "done",
@@ -17,8 +17,8 @@
    "note": "תיקון 1"
   },
   "tester": {
-   "state": "failed",
-   "note": "JS references missing element ids (not in HTML, locked mockup ids are ['app-cont"
+   "state": "working",
+   "note": "בדיקה 2 מכנית, אז ויזואלית"
   },
   "critic": {
    "state": "idle",
