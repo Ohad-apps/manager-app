@@ -2,7 +2,7 @@
  "updated": "2026-12-29 19:58 UTC",
  "issue": 7,
  "task": "Build from scratch a complex iPhone web game where you play as a bus driver. Heb",
- "requests": 16,
+ "requests": 20,
  "plan": {
   "project_type": "game-web",
   "genre_skill": "game",
@@ -15,7 +15,7 @@
   "tokens_available": 2.0,
   "admitted": 4,
   "total_wait_s": 0.0,
-  "observed_rpm": 1,
+  "observed_rpm": 5,
   "peak_rpm": 4
  },
  "agents": {
@@ -32,8 +32,8 @@
    "note": "OpenCode תיקון 3"
   },
   "tester": {
-   "state": "failed",
-   "note": "no control visible in the mobile first viewport; controls are below the fold (mo"
+   "state": "working",
+   "note": "בדיקה 4 מכנית, אז ויזואלית"
   },
   "critic": {
    "state": "idle",
