@@ -395,6 +395,28 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-037",
+   "project": "manager-app/stress_testcity",
+   "category": "qa",
+   "error": "QA gate: JS calls undefined functions (not defined anywhere in the file): ['closeResidentCard', 'draw', 'init', 'update']. Fix: define every function you call in the same output, or remove ",
+   "cause": "builder output failed mechanical/identity QA",
+   "fix": "bounded repairs exhausted, visible stop",
+   "check": "identity + mechanical QA gate before publish",
+   "count": 1,
+   "date": "2026-12-29"
+  },
+  {
+   "id": "E-038",
+   "project": "manager-app/stress_testcity",
+   "category": "pipeline",
+   "error": "QA gate failed after repairs: JS calls undefined functions (not defined anywhere in the file): ['closeResidentCard', 'draw', 'init', 'update']. Fix: define every function you call in the same output, ",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
