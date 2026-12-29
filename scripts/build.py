@@ -253,52 +253,9 @@ def continue_html(html):
     return html
 
 
-def extract_js_css(text):
-    """Builder output in skeleton mode: optional ```css block + JS
-    (```js block, <script> content, or raw JS). Returns (js, css)."""
-    text = text or ""
-    css = ""
-    m = re.search(r"```css\s*(.*?)```", text, re.S | re.I)
-    if m:
-        css = m.group(1).strip()
-        text = text.replace(m.group(0), "")
-    m = re.search(r"```(?:js|javascript)?\s*(.*?)```", text, re.S | re.I)
-    if m and ("function" in m.group(1) or "const" in m.group(1)
-              or "let" in m.group(1) or "document" in m.group(1)):
-        js = m.group(1).strip()
-    else:
-        scripts = re.findall(r"<script[^>]*>(.*?)</script>", text, re.S | re.I)
-        js = "\n".join(scripts).strip() if scripts else text.strip()
-        js = re.sub(r"^```(?:js|javascript)?|```$", "", js, flags=re.M).strip()
-    return js, css
 
-
-def assemble_skeleton(mockup_html, js, css=""):
-    """Skeleton-first assembly: designer mockup is the locked HTML/CSS
-    skeleton, builder supplies ONLY JavaScript (+ optional CSS overrides).
-    The builder cannot break layout or invent element ids, because it
-    never rewrites the HTML (evolution-lab: whole-file rewrites invented
-    15 ids, then undefined functions, repair after repair)."""
-    html = re.sub(r"<script[^>]*>.*?</script>", "", mockup_html,
-                  flags=re.S | re.I)
-    if css:
-        style = f"<style>/* builder overrides */\n{css}\n</style>"
-        html = (html.replace("</head>", style + "</head>", 1)
-                if "</head>" in html.lower() else style + html)
-    safe_js = js.replace("</script", "<\\/script")
-    script = f"<script>\n{safe_js}\n</script>"
-    if "</body>" in html.lower():
-        i = html.lower().rfind("</body>")
-        html = html[:i] + script + html[i:]
-    else:
-        html += script + "</body></html>"
-    if "<!doctype" not in html.lower():
-        html = "<!doctype html>\n" + html
-    return html
-
-
-def fix_skeleton(html, spec):
-    """Deterministic skeleton repairs the JS-only builder cannot make:
+def fix_mockup(html, spec):
+    """Deterministic mockup boilerplate repairs:
     viewport meta, <title> from spec name (identity), dir=rtl/lang for
     Hebrew. Designer output is good at layout, sloppy at boilerplate."""
     low = html.lower()
@@ -351,23 +308,6 @@ def js_syntax_problem(html):
     finally:
         os.unlink(path)
 
-
-def continue_js(js):
-    """Truncated JS: continue from cut point, bounded, no restart.
-    Completeness = node --check passes (or braces balance)."""
-    for i in range(2):
-        probe = f"<script>{js}</script>"
-        if js_syntax_problem(probe) is None:
-            return js
-        print(f"JS truncated/broken ({len(js)} bytes); continuation {i+1}/2")
-        more = call_model(
-            "Continue this JavaScript exactly from the cut point. Output "
-            "ONLY the continuation, no repetition, close all braces.",
-            f"JS ends with:\n{js[-1500:]}", 4000)
-        more = re.sub(r"^```(?:js|javascript)?|```$", "", more.strip(),
-                      flags=re.M)
-        js += "\n" + more
-    return js
 
 
 def extract_ids(html):
@@ -968,13 +908,13 @@ def main():
         def do_design():
             return call_model(
                 "You are the designer. Output ONLY a complete static "
-                "HTML/CSS page skeleton: layout, colors, typography, "
+                "HTML/CSS mockup (REFERENCE ONLY): layout, colors, typography, "
                 "realistic sample content, mobile-first, Hebrew RTL if "
                 "the request is Hebrew, <title> and viewport meta. "
                 "NO JavaScript at all. Restrained colors, no "
-                "gradients/glow, no generic AI-slop cards. This skeleton "
-                "IS the final page structure: the builder will only add "
-                "JavaScript into it, never rewrite your HTML/CSS. Make "
+                "gradients/glow, no generic AI-slop cards. This mockup is "
+                "the visual reference target: the builder writes the "
+                "complete HTML/CSS/JS file to match it. Make "
                 "it look like a finished polished product with sample "
                 "values everywhere. Canvas elements get explicit CSS "
                 "width/height. Canvas must never overlay controls: "
@@ -983,8 +923,8 @@ def main():
                 "CRITICAL: give EVERY element the app will need a unique "
                 "descriptive camelCase id attribute: canvas, every button, "
                 "slider, select, stat value, chart, panel, modal, list. "
-                "These ids become the locked canonical list the builder's "
-                "JavaScript must use; an element without an id cannot be "
+                "These ids become the locked id contract for the builder's "
+                "full file; an element without an id cannot be "
                 "wired up later.",
                 f"Request title: {TITLE}\n\n{BODY[:4000]}"
                 + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""),
@@ -994,7 +934,7 @@ def main():
             spec = f_spec.result()
             mockup_html = extract_html(f_mock.result())
         if mockup_html:
-            mockup_html = fix_skeleton(mockup_html, spec)
+            mockup_html = fix_mockup(mockup_html, spec)
         locked_ids = extract_ids(mockup_html)
         print(f"locked mockup ids ({len(locked_ids)}): {locked_ids}")
         mark("researcher", "done", "מפרט מוכן")
@@ -1015,130 +955,94 @@ def main():
             mockup_html = ""
             mark("designer", "failed", "מוקאפ לא תקין, הבונה בלי מוקאפ")
 
-        # Skeleton-first: designer mockup is the locked HTML/CSS, builder
-        # writes ONLY JavaScript. Whole-file rewrites invented ids, then
-        # functions, repair after repair (evolution-lab 2026-12-29).
-        skeleton_mode = bool(mockup_html) and len(locked_ids) >= 4
-        print("skeleton mode:", skeleton_mode, "locked ids:", len(locked_ids))
-        mark("lead", "working", "בונה JS לתוך שלד המעצב" if skeleton_mode else "בונה")
+        # No skeleton (owner decision 2026-12-29): designer mockup is a
+        # visual reference only; builder writes the complete HTML/CSS/JS.
+        # All gates stay: locked id contract, function/syntax gates,
+        # runtime + interaction + pixel checks, visual judge vs mockup.
+        mark("lead", "working", "בונה קובץ מלא לפי מוקאפ")
         html, problems = "", ["not built yet"]
-        prev_js, prev_css = "", ""
         defect_history = []  # RubSE: selected targets, avoid repeats
         visual_verdict, visual_skipped, visual_repairs = {}, False, 0
         for attempt in range(3):  # initial + max 2 bounded repairs
-            if skeleton_mode:
-                prompt = (
-                    "You write ONLY the JavaScript for a finished page "
-                    "skeleton. The HTML/CSS already exists and is locked; "
-                    "the pipeline injects your JS before </body>.\n\n"
-                    f"Canonical spec JSON:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
-                    f"Page skeleton HTML (locked, do NOT rewrite it):\n{mockup_html[:7000]}\n\n"
-                    + ID_RULE + f"Locked ids: {locked_ids}\n\n"
-                    + FUNCTION_RULE + "\n"
-                    + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
-                    + f"Lessons:\n{lessons()}\n\n"
-                    "Acceptance tests your JS must pass in the rendered "
-                    f"page: {spec.get('acceptance_tests', [])}\n"
-                    "Implement in this order, one section per step with a "
-                    "short comment header: 1) state+config 2) element "
-                    "refs 3) core simulation/logic 4) rendering 5) "
-                    "controls wiring 6) stats/panels update 7) init+loop. "
-                    "Rules: real functionality, wire EVERY control in the "
-                    "skeleton, update every stat/panel id with live values, "
-                    "animation via requestAnimationFrame, canvas sized to "
-                    "its element (set canvas.width/height from clientWidth/"
-                    "clientHeight), handle resize. New UI elements only via "
-                    "document.createElement appended to an existing locked "
-                    "container. External data: keyless APIs only, never "
-                    "invent data/endpoints; on failure show sample/offline "
-                    "data and finish. Wrap init in DOMContentLoaded or run "
-                    "immediately (script is last in body). "
-                    "Output: optionally one ```css block with small visual "
-                    "overrides, then ONE ```js block with the complete "
-                    "JavaScript. No HTML, no explanation."
-                    + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else ""))
-                if problems and attempt == 1:
-                    # Evidence: concrete execution feedback + explicit
-                    # must-change instruction + diagnosis before fix
-                    # (self-debugging studies, RESEARCH.md).
-                    prompt += ("\n\n" + ID_RULE + FUNCTION_RULE
-                               + f"Locked ids: {locked_ids}\n"
-                               "REPAIR ROUND: one prioritized focused fix. "
-                               "Fix the FIRST/most important problem below, "
-                               "keep everything else working, do not "
-                               "redesign. Your returned code MUST differ "
-                               "from the previous JS; returning unchanged "
-                               "code is a failure. Start the JS with one "
-                               "// DIAGNOSIS: comment naming the root "
-                               "cause, then the fix. Return the COMPLETE "
-                               "corrected JS (css block only if needed). "
-                               f"Problems in priority order: {problems}\n"
-                               f"Already-targeted defects, do not repeat "
-                               f"or regress: {defect_history}\n"
-                               f"Previous JS:\n{prev_js[:9000]}")
-                elif problems and attempt == 2:
-                    # Evidence: anchoring - conditioning on failed code
-                    # reproduces it; fresh resample with only the failure
-                    # summary (blind-resampling / self-repair studies).
-                    prompt += ("\n\n" + ID_RULE + FUNCTION_RULE
-                               + f"Locked ids: {locked_ids}\n"
-                               "FRESH ATTEMPT: previous JS failed twice and "
-                               "is deliberately NOT shown. Write the JS "
-                               "from scratch, simpler than you think: fewer "
-                               "features done correctly beats many broken. "
-                               "Avoid these exact failures: "
-                               f"{defect_history + problems}")
-            else:
-                prompt = (
-                    "Build a complete single-file web app.\n\n"
-                    f"Canonical spec JSON:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
-                    + (f"Mockup HTML:\n{mockup_html[:6000]}\n\n" if mockup_html else "\n")
-                    + (ID_RULE + f"Locked ids: {locked_ids}\n\n" if locked_ids else
-                       "Define every element id in the HTML first, then reference "
-                       "only ids that exist in your HTML.\n\n")
-                    + FUNCTION_RULE + "\n"
-                    + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
-                    + f"Lessons:\n{lessons()}\n\n"
-                    "Rules: one self-contained HTML file, inline CSS/JS, mobile-first, "
-                    "real functionality not a mockup, Hebrew RTL if language=he. "
-                    "External data: keyless APIs only, never invent data or API "
-                    "endpoints; if an external call fails show sample/offline data "
-                    "and finish. Output ONLY the HTML in a code block."
-                    + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else ""))
-                if existing_html:
-                    prompt += ("\n\nUPDATE/REPAIR pinned to the existing app in this "
-                               "repo: same identity, smallest diff that satisfies "
-                               "the request, never replace it with an unrelated "
-                               f"app. Current index.html:\n{existing_html[:9000]}")
-                if problems and attempt:
-                    prompt += ("\n\n" + ID_RULE + FUNCTION_RULE
-                               + f"Locked ids: {locked_ids}\n"
-                               "REPAIR ROUND: one prioritized focused fix. "
-                               f"Problems in priority order: {problems}\n"
-                               f"Previous HTML:\n{html[:9000]}")
-            # No mockup image to builder in skeleton mode: skeleton HTML is
-            # already in prompt, image only triggered NVIDIA 503s.
+            prompt = (
+                "Build a complete single-file web app: full HTML, CSS "
+                "and JavaScript in ONE file, matching the designer "
+                "mockup reference (layout, colors, typography, ids).\n\n"
+                f"Canonical spec JSON:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
+                + (f"Designer mockup HTML (reference target, match it, "
+                   f"then add real JS):\n{mockup_html[:7000]}\n\n"
+                   if mockup_html else "")
+                + (ID_RULE + f"Locked ids: {locked_ids}\n\n" if locked_ids else
+                   "Define every element id in the HTML first, then "
+                   "reference only ids that exist in your HTML.\n\n")
+                + FUNCTION_RULE + "\n"
+                + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
+                + f"Lessons:\n{lessons()}\n\n"
+                "Acceptance tests your app must pass in the rendered "
+                f"page: {spec.get('acceptance_tests', [])}\n"
+                "Implement in this order, one section per step with a "
+                "short comment header in the JS: 1) state+config "
+                "2) element refs 3) core simulation/logic 4) rendering "
+                "5) controls wiring 6) stats/panels update 7) init+loop. "
+                "Rules: one self-contained HTML file, inline CSS/JS, "
+                "mobile-first, real functionality not a mockup, Hebrew "
+                "RTL if language=he, wire EVERY control, update every "
+                "stat/panel id with live values, animation via "
+                "requestAnimationFrame, canvas sized to its element "
+                "(set canvas.width/height from clientWidth/clientHeight), "
+                "handle resize, canvas never overlays controls. "
+                "External data: keyless APIs only, never invent data or "
+                "API endpoints; if an external call fails show "
+                "sample/offline data and finish. Output ONLY the "
+                "complete HTML in a code block, no explanation."
+                + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else ""))
+            if existing_html and attempt == 0:
+                prompt += ("\n\nUPDATE/REPAIR pinned to the existing app "
+                           "in this repo: same identity, smallest diff "
+                           "that satisfies the request, never replace it "
+                           "with an unrelated app. Current index.html:\n"
+                           f"{existing_html[:9000]}")
+            if problems and attempt == 1:
+                prompt += ("\n\n" + ID_RULE + FUNCTION_RULE
+                           + f"Locked ids: {locked_ids}\n"
+                           "REPAIR ROUND: one prioritized focused fix. "
+                           "Fix the FIRST/most important problem below, "
+                           "keep everything else working, do not redesign. "
+                           "Your returned file MUST differ from the "
+                           "previous one; unchanged code is a failure. "
+                           "Start the JS with one // DIAGNOSIS: comment "
+                           "naming the root cause, then the fix. Return "
+                           "the COMPLETE corrected HTML file. "
+                           f"Problems in priority order: {problems}\n"
+                           f"Already-targeted defects, do not repeat or "
+                           f"regress: {defect_history}\n"
+                           f"Previous HTML:\n{html[:9000]}")
+            elif problems and attempt == 2:
+                prompt += ("\n\n" + ID_RULE + FUNCTION_RULE
+                           + f"Locked ids: {locked_ids}\n"
+                           "FRESH ATTEMPT: previous file failed twice and "
+                           "is deliberately NOT shown. Write the complete "
+                           "file from scratch, simpler than you think: "
+                           "fewer features done correctly beats many "
+                           "broken. Avoid these exact failures: "
+                           f"{defect_history + problems}")
             mockup_img = None
-            if not skeleton_mode and mockup_shot and Path(mockup_shot).exists():
+            if mockup_shot and Path(mockup_shot).exists():
                 mockup_img = ["data:image/png;base64," + base64.b64encode(
                     Path(mockup_shot).read_bytes()).decode()]
             def build_once(images):
                 text = call_model(
                     "You are the lead builder. You write the whole core yourself.",
                     prompt, 7000, images=images, max_http_retries=2)
-                if skeleton_mode:
-                    js, css = extract_js_css(text)
-                    js = continue_js(js)
-                    return assemble_skeleton(mockup_html, js, css), js, css
-                return continue_html(extract_html(text)), "", ""
+                return continue_html(extract_html(text))
             try:
-                html, prev_js, prev_css = build_once(mockup_img)
+                html = build_once(mockup_img)
             except RuntimeError as e:
                 if not (mockup_img and "503" in str(e)):
                     raise
                 print("builder image 503; retrying text-only:", e)
                 mark("lead", "working", "503 על תמונת מוקאפ, בונה בלי תמונה")
-                html, prev_js, prev_css = build_once(None)
+                html = build_once(None)
             mark("tester", "working", f"בדיקה {attempt + 1} מכנית, אז ויזואלית")
             # Mechanical/static QA FIRST (ids, undefined functions, ...).
             # Screenshot only when it passes: no point rendering, judging
@@ -1230,7 +1134,7 @@ def main():
              "existing_app": bool(existing_html), "critic_skipped": critic_skipped,
              "visual_qa": visual_verdict, "visual_skipped": visual_skipped,
              "visual_repairs": visual_repairs, "locked_ids": locked_ids,
-             "skeleton_mode": skeleton_mode,
+             "mockup_reference": True,
              "agent_results": results, "requests": REQUESTS["count"],
              "spec": json.dumps(spec, ensure_ascii=False, indent=1),
              "design": json.dumps(design, ensure_ascii=False, indent=1),
