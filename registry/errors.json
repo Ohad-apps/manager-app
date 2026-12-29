@@ -472,6 +472,17 @@
    "check": "benchmark defs carry issue 5; runner author check in ensure_issue",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-044",
+   "project": "manager-app/benchmark-dashboard",
+   "category": "visual-qa",
+   "error": "visual QA skipped: silence watchdog: HTTP Error 503: Service Unavailable",
+   "cause": "vision model 503/unavailable after retry",
+   "fix": "reported skipped in status/meta, not passed",
+   "check": "visual-skipped flag; screenshots in artifacts",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
