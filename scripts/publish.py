@@ -181,22 +181,41 @@ def ensure_pages(repo, branch):
     raise RuntimeError(f"Pages enable HTTP {status}: {str(data)[:200]}")
 
 
-def update_gallery(dest, task, is_apk=False):
+def update_gallery(dest, task, is_apk=False, unjudged=False):
     projects_path = ROOT / "projects.json"
     projects = json.loads(projects_path.read_text())
     site = site_url(dest)
     entry = next((p for p in projects["projects"]
                   if p.get("repo") == dest["repo"]), None)
+    desc = task + (" (פורסם בלי שיפוט ויזואלי: שופט NVIDIA החזיר "
+                   "503/דולג, לפי מדיניות הבעלים)" if unjudged else "")
     if entry is None:
-        projects["projects"].insert(1, {
-            "name": dest["repo"], "he": task[:40], "desc": task,
-            "type": "apk" if is_apk else "site", "repo": dest["repo"],
-            "site": site})
+        entry = {"name": dest["repo"], "he": task[:40], "desc": desc,
+                 "type": "apk" if is_apk else "site", "repo": dest["repo"],
+                 "site": site}
+        projects["projects"].insert(1, entry)
     else:
         entry["site"] = site
-        entry["desc"] = task
+        entry["desc"] = desc
+    if unjudged:
+        entry["visual_judge"] = "skipped-503-unjudged"
+    else:
+        entry.pop("visual_judge", None)
     projects_path.write_text(json.dumps(projects, ensure_ascii=False, indent=1))
-    git("add", "projects.json")
+    # Status marking: unjudged publish is visible in the office too.
+    try:
+        status_path = ROOT / "status.json"
+        status = json.loads(status_path.read_text())
+        status["visual_judge"] = ("skipped-503-unjudged" if unjudged
+                                  else "ran")
+        if unjudged:
+            status.setdefault("agents", {}).setdefault("critic", {}).update(
+                {"state": "failed",
+                 "note": "שופט דולג (503) — פורסם בלי שיפוט, מסומן"})
+        status_path.write_text(json.dumps(status, ensure_ascii=False, indent=1))
+    except Exception as e:
+        print("status marking failed:", e)
+    git("add", "projects.json", "status.json")
     git("-c", "user.name=github-actions[bot]",
         "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
         "commit", "-m", f"gallery: {dest['repo']} from issue #{ISSUE} [skip ci]")
@@ -219,19 +238,14 @@ def main():
     dest0 = meta.get("destination") or {}
     gallery = {p.get("repo", "").split("/")[-1] for p in
                json.loads((ROOT / "projects.json").read_text())["projects"]}
-    # Owner policy 2026-12-29: visual judge skipped = publish held for
-    # new repos too (living-city published unjudged and looked poor).
-    # Only an explicit one-time owner approval flag overrides, and the
-    # unjudged state is then marked in the issue comment below.
-    unjudged_approved = os.environ.get(
-        "ALLOW_UNJUDGED_PUBLISH", "").strip() in ("1", "true", "yes")
-    if meta.get("critic_skipped") and not unjudged_approved:
-        raise RuntimeError(
-            "visual judge/critic was SKIPPED (vision model unavailable): "
-            "publish held for Ohad's review for new and existing repos "
-            "alike; mechanical QA alone never publishes. Candidate "
-            "screenshots are in the build-output artifact. Rerun to "
-            "retry the judge, or approve one-time unjudged publish.")
+    # Owner policy 2026-12-29 (evening, supersedes the hold): visual
+    # judge skipped (NVIDIA 503/unavailable) = publish anyway, marked
+    # unjudged in gallery, status and issue comment. Skipped is never
+    # reported as passed; mechanical gates still must pass.
+    unjudged = bool(meta.get("critic_skipped"))
+    if unjudged:
+        print("visual judge SKIPPED: publishing marked unjudged "
+              "per owner policy")
     is_apk = meta.get("project_type") == "android-apk"
     app_files = {}
     if is_apk:
@@ -323,7 +337,7 @@ def main():
                       f"https://github.com/Ohad-apps/{name}/releases")
     else:
         pages_note = ensure_pages(name, branch)
-    update_gallery(dest, task, is_apk)
+    update_gallery(dest, task, is_apk, unjudged)
     agent_lines = "\n".join(
         f"- {'✓' if r.get('ok') else '✗'} {a}: {r.get('note','')}"
         for a, r in (meta.get("agent_results") or {}).items())
@@ -343,8 +357,9 @@ def main():
             + f"- ריפו: https://github.com/Ohad-apps/{name}\n"
             f"- {pages_note}\n"
             f"- ביקורת המבקר:\n{meta['critique']}\n\n"
-            + ("פורסם בלי שיפוט ויזואלי באישור חד־פעמי של הבעלים "
-               "(השופט דולג, לא עבר). " if meta.get("critic_skipped") else "")
+            + ("פורסם בלי שיפוט ויזואלי לפי מדיניות הבעלים "
+               "(שופט NVIDIA החזיר 503/דולג, לא עבר). "
+               if meta.get("critic_skipped") else "")
             + "בדיקות מכניות עברו. לא נבדק על מכשיר אמיתי. "
             "האתר יכול לקחת דקה לעלות ב־Pages.")
     print("PUBLISHED", name, dest["mode"])
