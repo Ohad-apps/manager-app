@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-29 20:38 UTC",
+ "updated": "2026-12-29 20:39 UTC",
  "issue": 8,
  "task": "Build from scratch a complex iPhone web game where you play as a bus driver. Heb",
  "requests": 4,
@@ -24,8 +24,8 @@
    "note": "מפרט מוכן"
   },
   "designer": {
-   "state": "working",
-   "note": "מוקאפ (במקביל לחוקר)"
+   "state": "done",
+   "note": "מוקאפ מוכן ומצולם"
   },
   "lead": {
    "state": "idle",
