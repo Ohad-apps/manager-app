@@ -226,3 +226,20 @@ owner setup); thinking A/B (needs controlled runs, not yet measured).
 - GitHub App publish auth (`scripts/github_app.py`, setup in
   `GITHUB_APP.md`): short-lived installation token when secrets exist,
   visible PAT fallback until Ohad installs the app.
+
+## OpenCode lead builder 2026-12-29 (owner decision)
+The lead builder is now OpenCode (`opencode-ai@1.19.6`, headless
+`opencode run --auto --format json`) inside the build job only, replacing
+the direct two-pass calls. Isolation: isolated workspace outside the repo
+(`/tmp/manager-opencode-workspace`), scrubbed environment whitelist with
+`NVIDIA_API_KEY` as the only secret (no GitHub token reaches OpenCode),
+custom OpenAI-compatible NVIDIA provider
+(`https://integrate.api.nvidia.com/v1`, key via `{env:NVIDIA_API_KEY}`),
+permission rules allowing edits only to `index.html`/`style.css`/`app.js`
+and bash only for `node --check app.js` (external_directory, webfetch and
+subagents denied), plus a deterministic post-run allowlist validation.
+Budgets: agent steps cap (28 initial / 16 repair), 240s silence watchdog,
+30min per-attempt wall clock. Researcher/designer packets, mockup, skills
+and lessons are seeded read-only under `context/`. Mechanical gates,
+interaction screenshots, visual judge and the separate publish job are
+unchanged; a skipped judge still holds publish.
