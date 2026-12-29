@@ -207,3 +207,22 @@ scene contract is the compromise, A/B only with his approval); global rate
 limiter (peak measured 4/min, per-job bucket suffices); GitHub App replacing
 PAT and state-branch migration (real but large, staging/token work needs
 owner setup); thinking A/B (needs controlled runs, not yet measured).
+
+## Next stage 2026-12-29 (owner decisions)
+- Visual judge: primary `nvidia/nemotron-3.5-super-vl-120b-a12b` (the only
+  Nemotron 3.5 Super in NVIDIA /models, probed), JPEG ladder, then VISIBLE
+  fallback to `nvidia/nemotron-3-nano-omni-30b-a3b-reasoning`. Fallback use
+  is logged and recorded in verdict/meta; all models failing = skipped =
+  publish held. Override with `JUDGE_MODELS` env (comma list).
+- Multi-file web output: `index.html` + `style.css` + `app.js` contract,
+  split deterministically from two-pass output, per-file gates, all three
+  published. No bundler/framework.
+- APK pipeline (`scripts/apk.py`): ONLY on explicit `Type: android-apk`.
+  Planner-only classification stays a stub asking Ohad. Builder writes one
+  programmatic-UI Kotlin MainActivity; deterministic Gradle template;
+  compile gate in the build job; target repo workflow builds + releases
+  the APK. Visual judge does not apply to APK (compile gate instead,
+  marked explicitly).
+- GitHub App publish auth (`scripts/github_app.py`, setup in
+  `GITHUB_APP.md`): short-lived installation token when secrets exist,
+  visible PAT fallback until Ohad installs the app.
