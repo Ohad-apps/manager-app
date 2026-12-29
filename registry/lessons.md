@@ -77,3 +77,16 @@ Builder and repair prompts: JS uses only locked ids; a new element is
 allowed only when added to the HTML in the same output. Mechanical QA
 fails immediately naming the exact missing ids (getElementById and
 querySelector('#x')), and duplicate ids fail too.
+
+## Function gate: define every function you call (qa-undefined-functions)
+evolution-lab 2026-12-29 (run 52485139532): ids locked, builder moved to
+inventing function names — inspectorClose (inline onclick), then randomDNA
+introduced by the repair itself. Runtime-error gate caught it only after
+screenshot. Fix: static gate in qa_gate BEFORE screenshot. Bare calls
+foo(...) must be defined in the same file (function/const/arrow/class/
+assignment); builtins, method calls obj.foo(), declared variables,
+parameters and inline-handler definitions pass; strings/comments are not
+calls. Failure lists the exact undefined names. Builder and repair
+prompts carry the same rule: no invented names, check every bare call
+against your definitions before finishing. Mechanical QA now runs first;
+screenshot/judge only when it passes.
