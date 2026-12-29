@@ -32,8 +32,8 @@
    "note": "מעבר 2: JS בלבד מול HTML נעול"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 3 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "JS calls undefined functions (not defined anywhere in the file): ['updateLastUpd"
   },
   "critic": {
    "state": "idle",
