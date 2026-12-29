@@ -32,8 +32,8 @@
    "note": "מעבר 2: JS בלבד מול HTML נעול"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 1 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "canvas #weekChart is blank/near-empty (2 colors after load + clicks); the main v"
   },
   "critic": {
    "state": "idle",
