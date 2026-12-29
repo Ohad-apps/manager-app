@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-29 19:06 UTC",
+ "updated": "2026-12-29 19:08 UTC",
  "issue": 6,
  "task": "בנה משחק נהג אוטובוס מורכב לאייפון בעברית RTL עם הגה מסתובב במגע",
- "requests": 14,
+ "requests": 17,
  "plan": {
   "project_type": "game-web",
   "genre_skill": "game",
@@ -15,7 +15,7 @@
   "tokens_available": 2.0,
   "admitted": 4,
   "total_wait_s": 0.0,
-  "observed_rpm": 7,
+  "observed_rpm": 3,
   "peak_rpm": 2
  },
  "agents": {
@@ -32,8 +32,8 @@
    "note": "OpenCode תיקון 2"
   },
   "tester": {
-   "state": "failed",
-   "note": "layout (iphone): overlapping elements <button> 'סיום משמרת' and <button> 'התחל מ"
+   "state": "working",
+   "note": "בדיקה 3 מכנית, אז ויזואלית"
   },
   "critic": {
    "state": "idle",
