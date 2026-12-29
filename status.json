@@ -17,8 +17,8 @@
    "note": "503 על תמונת מוקאפ, בונה בלי תמונה"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 3 מכנית + ויזואלית"
+   "state": "failed",
+   "note": "JS references missing element ids: ['foodCount', 'genCount', 'infoAge', 'infoCol"
   },
   "critic": {
    "state": "idle",
