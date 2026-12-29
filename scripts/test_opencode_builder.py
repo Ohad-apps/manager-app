@@ -32,6 +32,16 @@ assert perm["external_directory"] == "deny"
 assert perm["webfetch"] == "deny" and perm["task"] == "deny"
 assert cfg["agent"]["build"]["steps"] == 12
 assert perm["read"]["*/context/*"] == "allow"
+# Builder thinking ON with bounded per-step reasoning budget.
+mcfg = prov["models"][MODEL]
+assert mcfg["reasoning"] is True and mcfg["tool_call"] is True
+assert mcfg["interleaved"] == {"field": "reasoning_content"}
+opts = mcfg["options"]
+assert opts["chat_template_kwargs"]["enable_thinking"] is True
+assert opts["chat_template_kwargs"]["reasoning_budget"] == \
+    ocb.REASONING_BUDGET == 4096
+assert opts["reasoning_budget"] == 4096
+assert mcfg["limit"]["output"] >= ocb.REASONING_BUDGET + 8192
 
 # Env scrub: even with GitHub tokens in the parent env, none pass.
 os.environ["GITHUB_TOKEN"] = "x"
@@ -82,6 +92,8 @@ with tempfile.TemporaryDirectory() as td:
         "open(ws + '/app.js', 'w').write('console.log(2)')\n"
         "print(json.dumps({'type': 'step_start', 'sessionID': 'ses_1',"
         " 'part': {}}))\n"
+        "print(json.dumps({'type': 'reasoning', 'sessionID': 'ses_1',"
+        " 'part': {'text': 'plan layout first'}}))\n"
         "print(json.dumps({'type': 'tool_use', 'sessionID': 'ses_1',"
         " 'part': {'tool': 'write', 'state': {'status': 'completed'}}}))\n"
         "print(json.dumps({'type': 'step_finish', 'sessionID': 'ses_1',"
@@ -93,6 +105,9 @@ with tempfile.TemporaryDirectory() as td:
                              binary=str(fake), log=lambda *a: None)
     assert stats["steps"] == 1 and stats["tokens"] == 123, stats
     assert stats["session_id"] == "ses_1" and stats["tool_calls"] == 1
+    assert stats["thinking"] is True
+    assert stats["reasoning_budget"] == 4096
+    assert stats["reasoning_chars"] == len("plan layout first")
     problems, files = ocb.validate_workspace(ws2)
     assert problems == [], problems
     # Config written outside workspace, key not inside it.
