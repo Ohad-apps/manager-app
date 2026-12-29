@@ -362,6 +362,28 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-034",
+   "project": "manager-app/evolution-lab",
+   "category": "qa",
+   "error": "QA gate: canvas #popChart is blank/near-empty (0 colors after load + clicks); the main visual area must show rich visible content, not a few dots; runtime JS errors after clicking controls:",
+   "cause": "builder output failed mechanical/identity QA",
+   "fix": "bounded repairs exhausted, visible stop",
+   "check": "identity + mechanical QA gate before publish",
+   "count": 1,
+   "date": "2026-12-29"
+  },
+  {
+   "id": "E-035",
+   "project": "manager-app/evolution-lab",
+   "category": "pipeline",
+   "error": "QA gate failed after repairs: canvas #popChart is blank/near-empty (0 colors after load + clicks); the main visual area must show rich visible content, not a few dots; runtime JS errors after clicking",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
