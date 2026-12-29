@@ -12,7 +12,7 @@
   "limit_rpm": 40,
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
-  "tokens_available": 0.3,
+  "tokens_available": 1.22,
   "admitted": 17,
   "total_wait_s": 0.1,
   "observed_rpm": 4,
@@ -28,8 +28,8 @@
    "note": "מוקאפ מוכן ומצולם"
   },
   "lead": {
-   "state": "working",
-   "note": "מעבר 2: JS בלבד מול HTML נעול"
+   "state": "done",
+   "note": "בנוי"
   },
   "tester": {
    "state": "working",
