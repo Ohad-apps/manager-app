@@ -505,6 +505,17 @@
    "check": "benchmark workflow run must end with results.json commit on main",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-047",
+   "project": "manager-app/benchmark-dashboard",
+   "category": "pipeline",
+   "error": "orchestrator plan invalid after one repair, visible stop (no build): plan leaks multi-file assumption (style.css); pipeline output is a single HTML file; plan leaks multi-file assumption (app.js); pip",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
