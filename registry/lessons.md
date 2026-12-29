@@ -179,3 +179,9 @@ Owner reversed the publish hold: if the visual judge is skipped
 gallery, status and issue comment. Mechanical gates still must pass,
 skipped is never reported as passed, and a benchmark with a skipped
 judge is still not a pass.
+
+## Builder thinking bounded (owner, 2026-12-29)
+Bus game shipped overlapping/empty panels: text packet + no builder
+thinking = layout improvised during code writing. Builder now thinks
+with reasoning_budget 4096/step (output 16384); reasoning events count
+as alive for the 600s silence watchdog. Unproven live until next build.
