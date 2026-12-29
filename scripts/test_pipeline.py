@@ -52,3 +52,30 @@ stitched = build.continue_html(good.replace("</body></html>", ""))
 assert stitched.endswith("</html>") and len(calls) == 1
 assert build.is_complete_html(stitched)
 print("pipeline tests OK")
+
+# Locked ids from designer mockup (evolution-lab 2026-12-29: builder JS
+# referenced 15 ids absent from its own HTML, repairs never closed the gap)
+mockup = ('<canvas id="simCanvas"></canvas><button id="pauseBtn">x</button>'
+          '<div id="statsChart"></div><span id="pauseBtn"></span>')
+assert build.extract_ids(mockup) == ["simCanvas", "pauseBtn", "statsChart"]
+locked = build.extract_ids(mockup)
+wired = good.replace(
+    "<button>Start timer</button>",
+    '<canvas id="simCanvas"></canvas><button id="pauseBtn">Start timer</button>'
+    '<div id="statsChart"></div>').replace(
+    "let x=1;",
+    "document.getElementById('pauseBtn');"
+    "document.querySelector('#simCanvas');")
+assert build.qa_gate(wired, spec, locked) == [], build.qa_gate(wired, spec, locked)
+# JS inventing an id with no element: fail immediately, exact list named
+invented = wired.replace("querySelector('#simCanvas')",
+                         "querySelector('#infoPanel')")
+probs = build.qa_gate(invented, spec, locked)
+assert any("missing element ids" in p and "infoPanel" in p for p in probs), probs
+# New element allowed when added to HTML in same output
+added = invented.replace("</body>", '<div id="infoPanel"></div></body>')
+assert build.qa_gate(added, spec, locked) == [], build.qa_gate(added, spec, locked)
+# Duplicate ids fail
+dupe = wired.replace("</body>", '<div id="pauseBtn"></div></body>')
+assert any("duplicate" in p for p in build.qa_gate(dupe, spec, locked))
+print("locked-id tests OK")
