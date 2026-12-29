@@ -64,7 +64,7 @@ reported as skipped, never as passed.
   defects return one prioritized focused fix to the builder (max 2 repairs,
   re-screenshot each round). Screenshots saved as workflow artifacts.
   Vision 503 after one retry = visual QA + critic SKIPPED, never passed;
-  existing-repo upgrade with skipped critic holds publish for review.
+  publish proceeds marked unjudged (owner policy 2026-12-29 evening).
   A bot comment template is not proof the critic ran.
 - Locked element ids: the designer mockup gives every canvas/control/stat/
   panel a unique id; the pipeline extracts that canonical list and the
@@ -91,9 +91,10 @@ reported as skipped, never as passed.
   selectively per request type (canvas-simulation, game, dashboard,
   form-tool, + hebrew-rtl for Hebrew) into designer/builder prompts
   with registry lessons. Never the whole library.
-- Visual judge skipped = publish held for new and existing repos alike.
-  Only a one-time owner approval (`allow_unjudged_publish` dispatch
-  input) overrides, marked in the issue comment.
+- Visual judge skipped (NVIDIA 503) = publish anyway, marked unjudged
+  in gallery (`visual_judge: skipped-503-unjudged`), status and issue
+  comment (owner policy 2026-12-29 evening). Mechanical gates still
+  must pass; skipped is never reported as passed.
 - JS syntax gate (`node --check`), interaction test (Playwright clicks
   visible buttons + canvas, runtime errors after clicks fail QA), and a
   canvas pixel check (blank main canvas fails even if the judge is down).
@@ -193,9 +194,8 @@ MIT license.
   (workflow_dispatch) or `scripts/benchmark.py --run dashboard`;
   builds dispatch sequentially and results (pass/fail stage, model
   requests, judge status) land in `benchmarks/results.json`. A
-  skipped visual judge blocks publish and is never a benchmark pass;
-  only Ohad's one-time `allow_unjudged_publish` flag overrides, marked
-  in the issue comment.
+  skipped visual judge publishes marked unjudged (owner policy) but is
+  never a benchmark pass.
 
 ## External review 2026-12-29: adopted / rejected
 Adopted: judge 503 JPEG ladder (720→480→320, logged sizes) + deterministic
