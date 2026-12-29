@@ -170,3 +170,5 @@ rebase ran without a git identity and push assumed a branch checkout
 (detached HEAD). Fix: workflow sets bot identity, pushes HEAD:main.
 Publish failure comment now also carries plan/judge/requests/rate so
 the benchmark classifier can read the count.
+
+- E-047: a gate that substring-scans free text will punish the model for naming what it avoided. Scan only the field that commits to action, skip negations.
