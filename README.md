@@ -62,6 +62,12 @@ reported as skipped, never as passed.
   builder's JS may use only those ids. A new element is allowed only when
   added to the HTML in the same output. Mechanical QA fails immediately
   naming the exact missing ids; duplicate ids fail too.
+- Function gate: static QA before any screenshot fails bare calls to
+  functions never defined in the file (including inline onclick handlers),
+  naming the exact undefined functions. Builtins, method calls, declared
+  variables and parameters pass. Builder/repair prompts: define every
+  function you call, no invented names. Mechanical QA runs first;
+  screenshot and visual judge only when it passes.
 - GITHUB_TOKEN pushes don't trigger workflows: Pages deploy is dispatched
   explicitly; PAT pushes do trigger, so bot commits carry `[skip ci]`.
   Status is read from raw `main`. Fetch/rebase retry on bot pushes.
@@ -130,8 +136,9 @@ manager links to them and the gallery indexes both kinds.
   issue; the build continues with the prompt only.
 - Direct NVIDIA chat from the manager UI may be blocked by CORS; the failure
   is shown, not faked. Building through GitHub does not depend on it.
-- Mechanical QA only (size, title, placeholders, interactivity). No device
-  testing of generated apps.
+- QA is mechanical/static (ids, undefined functions, placeholders,
+  identity) plus screenshot + visual judge. No real-device testing of
+  generated apps.
 - NVIDIA free endpoint: 40 requests/minute, endpoints can be flaky or die.
   The pipeline stops visibly instead of silently switching models.
 
