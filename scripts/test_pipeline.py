@@ -210,3 +210,162 @@ assert not build.js_incomplete("function tick(){ return '}'; } tick();")
 build.call_model = lambda system, user, max_tokens=800, images=None: "} }"
 assert build.continue_js("function tick(){ if (x) {").endswith("} }")
 print("js continuation tests OK")
+
+# Visual judge 503 ladder: on safety-screening 503 retry smaller JPEGs
+# (720/q72 -> 480/q58 -> 320/q45), one HTTP try per variant, sizes
+# logged/recorded; non-503 does not shrink; all-503 still raises
+# (caller marks SKIPPED, never passed).
+import tempfile
+assert build.JUDGE_IMAGE_VARIANTS == ((720, 72), (480, 58), (320, 45))
+assert build.is_judge_503(RuntimeError("NVIDIA HTTP 503: safety"))
+assert not build.is_judge_503(RuntimeError("NVIDIA HTTP 429: slow down"))
+assert not build.is_judge_503(RuntimeError("error 15030"))
+_real_call_model, _real_encoder = build.call_model, build.judge_image_data_uri
+
+
+def _fake_encoder(path, max_width, quality):
+    return (f"data:image/jpeg;base64,fake{max_width}q{quality}",
+            {"path": str(path), "format": "jpeg", "width": max_width,
+             "height": max_width // 2, "bytes": max_width * 10,
+             "max_width": max_width, "quality": quality})
+
+
+try:
+    build.judge_image_data_uri = _fake_encoder
+    with tempfile.TemporaryDirectory() as td:
+        shots = []
+        for name in ("iphone.png", "desktop.png", "mockup.png"):
+            p = Path(td) / name
+            p.write_bytes(b"x")
+            shots.append(p)
+        calls = []
+
+        def flaky(system, user, max_tokens=800, images=None, **kw):
+            calls.append((user, list(images or []), kw))
+            if len(calls) < 3:
+                raise RuntimeError("NVIDIA HTTP 503: safety screening")
+            return '{"score":8,"defects":[],"critique":"ok"}'
+
+        build.call_model = flaky
+        probs, verdict = build.visual_judge(
+            spec, {}, shots[:2], [], shots[2])
+        assert probs == [] and verdict["score"] == 8
+        # Every rung sent all 3 images (2 shots + mockup), shrinking.
+        assert [c[1][0] for c in calls] == [
+            "data:image/jpeg;base64,fake720q72",
+            "data:image/jpeg;base64,fake480q58",
+            "data:image/jpeg;base64,fake320q45"], calls
+        assert all(len(c[1]) == 3 for c in calls)
+        assert all(c[2].get("max_http_retries") == 1 for c in calls)
+        assert verdict["image_variant"] == {
+            "max_width": 320, "quality": 45, "total_bytes": 9600}
+        assert [a["max_width"] for a in verdict["image_attempts"]] == \
+            [720, 480, 320]
+        assert "downscaled" in calls[-1][0]  # judge told, no sharpness ding
+
+        # All rungs 503: raises with every variant size named, 3 calls.
+        calls.clear()
+
+        def always_503(system, user, max_tokens=800, images=None, **kw):
+            calls.append(images)
+            raise RuntimeError("NVIDIA HTTP 503: safety screening")
+
+        build.call_model = always_503
+        try:
+            build.visual_judge(spec, {}, shots[:2], [], shots[2])
+            raise AssertionError("all-503 judge should raise")
+        except RuntimeError as e:
+            assert "720px/q72" in str(e) and "320px/q45" in str(e), e
+            assert len(calls) == 3
+
+        # Non-503: no shrink retry, original error surfaces at once.
+        calls.clear()
+
+        def boom(system, user, max_tokens=800, images=None, **kw):
+            calls.append(images)
+            raise RuntimeError("NVIDIA HTTP 500: boom")
+
+        build.call_model = boom
+        try:
+            build.visual_judge(spec, {}, shots[:2], [])
+            raise AssertionError("500 judge should raise")
+        except RuntimeError as e:
+            assert "500" in str(e) and len(calls) == 1
+finally:
+    build.call_model, build.judge_image_data_uri = \
+        _real_call_model, _real_encoder
+print("visual judge 503 ladder tests OK")
+
+# Real JPEG encoder (when Pillow is present): width capped per variant,
+# byte size strictly shrinks down the ladder on a noisy screenshot.
+try:
+    from PIL import Image
+except Exception:
+    print("Pillow unavailable; judge encoder test skipped")
+else:
+    with tempfile.TemporaryDirectory() as td:
+        src = Path(td) / "desktop.png"
+        Image.effect_noise((1280, 800), 60).convert("RGB").save(src)
+        sizes = []
+        for max_w, quality in build.JUDGE_IMAGE_VARIANTS:
+            uri, info = build.judge_image_data_uri(src, max_w, quality)
+            assert uri.startswith("data:image/jpeg;base64,")
+            assert info["format"] == "jpeg" and info["width"] == max_w
+            assert info["orig_width"] == 1280 and info["bytes"] > 0
+            sizes.append(info["bytes"])
+        assert sizes[0] > sizes[1] > sizes[2], sizes
+    print("judge JPEG encoder tests OK")
+
+# Deterministic layout checks (pure, fake bounding boxes): overlap /
+# clipped / cut-off fire on real breakage only, guards stay quiet.
+def _box(idx, tag, text, x, y, w, h, **kw):
+    d = {"idx": idx, "tag": tag, "text": text, "x": x, "y": y,
+         "width": w, "height": h, "scrollWidth": w, "clientWidth": w,
+         "scrollHeight": h, "clientHeight": h, "overflowX": "visible",
+         "overflowY": "visible", "textOverflow": "clip",
+         "position": "static", "display": "block",
+         "visibility": "visible", "opacity": 1,
+         "pointerEvents": "auto", "scrollableAncestor": False,
+         "clippedAncestor": False, "ancestors": [], "role": "",
+         "viewportWidth": 390, "viewportHeight": 844}
+    d.update(kw)
+    return d
+
+
+clean = [_box(0, "h1", "Timer", 16, 16, 200, 40),
+         _box(1, "button", "Start", 16, 80, 120, 44)]
+assert build.layout_problems(clean) == []
+over = [_box(0, "h2", "Stats", 16, 16, 200, 40),
+        _box(1, "button", "Pause", 16, 20, 200, 40)]
+probs = build.layout_problems(over)
+assert len(probs) == 1 and "overlapping elements" in probs[0], probs
+assert build.html_defect(probs)  # CSS defect -> pass-1 repair routing
+nested = [_box(0, "button", "Pause", 16, 16, 200, 44),
+          _box(1, "h3", "Pause", 16, 16, 200, 44, ancestors=[0])]
+assert build.layout_problems(nested) == []
+fixed = [_box(0, "h2", "Stats", 16, 16, 200, 40),
+         _box(1, "button", "+", 16, 16, 200, 40, position="fixed")]
+assert build.layout_problems(fixed) == []
+slight = [_box(0, "h2", "Stats", 16, 16, 200, 40),
+          _box(1, "button", "Pause", 16, 52, 200, 40)]  # 10% overlap
+assert build.layout_problems(slight) == []
+clipped = [_box(0, "button", "Very long label text", 16, 16, 120, 44,
+                scrollWidth=240, clientWidth=120, overflowX="hidden")]
+probs = build.layout_problems(clipped)
+assert len(probs) == 1 and "clipped text" in probs[0], probs
+assert build.html_defect(probs)
+ellipsis = [dict(clipped[0], textOverflow="ellipsis")]
+assert build.layout_problems(ellipsis) == []
+visible_over = [dict(clipped[0], overflowX="visible")]
+assert build.layout_problems(visible_over) == []
+cut = [_box(0, "button", "Start", 300, 16, 140, 44)]  # right=440 > 390
+probs = build.layout_problems(cut)
+assert len(probs) == 1 and "cut off horizontally" in probs[0], probs
+assert build.html_defect(probs)
+offscreen = [_box(0, "button", "Menu", 500, 16, 140, 44)]  # drawer
+assert build.layout_problems(offscreen) == []
+carousel = [dict(cut[0], scrollableAncestor=True)]
+assert build.layout_problems(carousel) == []
+clipped_anc = [dict(cut[0], clippedAncestor=True)]
+assert build.layout_problems(clipped_anc) == []
+print("deterministic layout-check tests OK")
