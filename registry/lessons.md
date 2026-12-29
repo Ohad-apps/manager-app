@@ -111,3 +111,4 @@ pixel check, visual judge vs mockup, one focused repair. Publish now held
 when judge skipped for new repos too; one-time owner flag
 allow_unjudged_publish overrides and is marked. Canvas drawing spec and
 genre palette: no evidence in RESEARCH.md, not added.
+- Two-pass builder: full-file builds invent ids/functions; pass 1 HTML/CSS validated + locked, pass 2 JS only, repairs JS-only unless HTML defect proven.
