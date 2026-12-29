@@ -26,6 +26,9 @@ assert orch.pipeline_for("web") == "web"
 assert orch.pipeline_for("game-web") == "web"
 for stub in ("android-apk", "rust", "godot", "unknown"):
     assert orch.pipeline_for(stub) is None, stub
+# APK only on explicit owner choice
+assert orch.pipeline_for("android-apk", "android-apk") == "android-apk"
+assert orch.pipeline_for("android-apk", "web") is None
 
 # Invalid plans are named exactly, never silently fixed
 for bad, needle in [
@@ -42,10 +45,12 @@ for bad, needle in [
         ("not a dict", "not a JSON object")]:
     probs = orch.validate_plan(bad)
     assert any(needle in p for p in probs), (bad, probs)
-# Multi-file gate: real leak in a step fails; naming files in
-# rationale/risks to reject them passes (run 52565433899)
+# Multi-file contract: index.html+style.css+app.js allowed;
+# bundler/framework stacks rejected
 leak = {**GOOD, "implementation_order": ["create style.css", "wire app.js"]}
-assert any("multi-file" in p for p in orch.validate_plan(leak))
+assert orch.validate_plan(leak) == [], orch.validate_plan(leak)
+fw = {**GOOD, "implementation_order": ["scaffold React app", "wire state"]}
+assert any("unsupported stack" in p for p in orch.validate_plan(fw))
 neg = {**GOOD,
        "rationale": "single HTML file, no separate style.css or app.js",
        "risks": ["plan assuming separate style.css would fail"]}
