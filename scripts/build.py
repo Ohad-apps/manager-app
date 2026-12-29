@@ -215,6 +215,17 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, th
             budget = min(budget * 2, 12000)
             system = system + " Answer directly with the final output only."
             continue
+        except (TimeoutError, OSError) as e:
+            # Silence watchdog tripped: >120s with no streamed bytes
+            # (reasoning/content). Visible bounded retry, same model.
+            last_err = RuntimeError(f"silence watchdog: {e}")
+            print(f"SILENCE WATCHDOG ({label or '-'} thinking="
+                  f"{bool(thinking)}): {e}; retry "
+                  f"{attempt+1}/{max_http_retries}", flush=True)
+            if attempt < max_http_retries - 1:
+                time.sleep(5 * (attempt + 1))
+                continue
+            raise last_err
         except urllib.error.HTTPError as e:
             body = e.read().decode("utf-8", "replace")[:300]
             last_err = RuntimeError(f"NVIDIA HTTP {e.code}: {body}")
