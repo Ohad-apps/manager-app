@@ -296,6 +296,17 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-028",
+   "project": "manager-app/evolution-lab",
+   "category": "builder-whole-file-rewrite",
+   "error": "Builder rewrote whole HTML file each attempt/repair, inventing ids then functions; repairs introduced new broken names",
+   "cause": "One weak model holding layout+CSS+JS+state in a single output",
+   "fix": "Skeleton-first: designer mockup locked as HTML/CSS, builder JS only, pipeline assembles; node syntax gate; interaction+canvas pixel QA; judge images downscaled",
+   "check": "skeleton assembly dry tests; interaction test clicks controls; blank canvas fails",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
