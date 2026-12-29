@@ -34,18 +34,23 @@ NVIDIA_BASE_URL = "https://integrate.api.nvidia.com/v1"
 DEFAULT_STEPS = 28
 REPAIR_STEPS = 16
 DEFAULT_TIMEOUT_S = 30 * 60
-SILENCE_S = 240
+SILENCE_S = 600  # OpenCode emits events per step, not per token;
+# a long Nemotron generation is silent between step events
 
 
 def make_config(model, steps=DEFAULT_STEPS):
     """opencode.json (V1 format) for the isolated builder."""
     edit = {"*": "deny"}
-    read = {"*": "deny", "context/*": "allow"}
+    read = {"*": "deny", "context/*": "allow",
+            "*/context/*": "allow"}  # permission patterns match
+    # absolute paths, so bare context/* never matched (run 52586047732)
     for name in ALLOWED_FILES:
         edit[name] = "allow"
         edit["./" + name] = "allow"
+        edit["*/" + name] = "allow"
         read[name] = "allow"
         read["./" + name] = "allow"
+        read["*/" + name] = "allow"
     return {
         "$schema": "https://opencode.ai/config.json",
         "model": f"{PROVIDER_ID}/{model}",
@@ -231,7 +236,8 @@ def _consume(line, stats, tail, log):
         stats["tool_calls"] += 1
         state = part.get("state") or {}
         log(f"opencode tool {part.get('tool')} "
-            f"status={state.get('status')}")
+            f"status={state.get('status')} "
+            f"{str(state.get('error') or '')[:160]}")
     elif kind == "error":
         err = ev.get("error") or {}
         msg = ((err.get("data") or {}).get("message")
