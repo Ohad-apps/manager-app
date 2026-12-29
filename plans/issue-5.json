@@ -1,0 +1,40 @@
+{
+ "issue": 5,
+ "task": "בנה דשבורד מעקב הרגלים בעברית RTL עם גרף שבועי וסימון יומי",
+ "recorded": "2026-12-29 16:43 UTC",
+ "plan": {
+  "project_type": "web",
+  "genre_skill": "dashboard",
+  "acceptance_tests": [
+   "Page loads with RTL Hebrew layout and displays exactly 5 habit rows, each with a large daily check button.",
+   "Toggling a habit for today immediately updates the large daily completion percentage and persists the state in localStorage.",
+   "The 7-day bar chart reflects today's completion and redraws when any habit is checked or unchecked.",
+   "Weekly reset button clears all habit checkmarks for the current week and returns the chart to zero.",
+   "On mobile viewports, touch targets are at least 44px and the layout stacks vertically without horizontal scroll.",
+   "Refreshing the browser restores previously saved habit states and chart data from localStorage.",
+   "No external data or network calls are made; all data originates from local defaults or user interaction."
+  ],
+  "implementation_order": [
+   "Scaffold new repo Ohad-apps/benchmark-dashboard with static HTML/CSS/JS structure.",
+   "Implement RTL Hebrew layout with mobile-first CSS, large touch targets, and 5 habit rows.",
+   "Add daily check buttons per habit with visual active/inactive states.",
+   "Implement localStorage auto-save/load for habit completion states keyed by date.",
+   "Compute and render the large daily completion percentage.",
+   "Build the 7-day bar chart that reads from localStorage and updates on toggle.",
+   "Add weekly reset button that clears current week data and refreshes the UI.",
+   "Test on mobile viewport and verify no horizontal scroll and accessible tap sizes.",
+   "Verify no external network dependencies and local-only sample data.",
+   "Run final QA against acceptance tests and commit to the repo."
+  ],
+  "risks": [
+   "localStorage may be blocked or quota-limited in private browsing modes.",
+   "RTL layout can break on older browsers or mobile webviews.",
+   "Date boundary handling at midnight may misattribute or reset checks.",
+   "Chart sizing may overflow on very small mobile screens.",
+   "Repo name Ohad-apps/benchmark-dashboard may already be taken, blocking creation."
+  ],
+  "estimated_requests": 10,
+  "rationale": "The request is explicitly constrained to web and describes a website/web app: Hebrew RTL habit dashboard with localStorage persistence, a weekly chart, and mobile-first controls. This matches project_type web and genre_skill dashboard. It is not an Android APK, Rust, or Godot project merely because it targets mobile browsers. Estimated 10 model calls cover scaffolding, UI, state logic, chart rendering, persistence, reset functionality, mobile QA, and finalization."
+ },
+ "pipeline": "web"
+}
