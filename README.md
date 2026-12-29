@@ -196,3 +196,14 @@ MIT license.
   skipped visual judge blocks publish and is never a benchmark pass;
   only Ohad's one-time `allow_unjudged_publish` flag overrides, marked
   in the issue comment.
+
+## External review 2026-12-29: adopted / rejected
+Adopted: judge 503 JPEG ladder (720→480→320, logged sizes) + deterministic
+layout checks (overlap/clipped text) before judge; planner single-file
+validation + estimate floor 10; mandatory SCENE CONTRACT in designer packet
+for canvas genres; complex Hebrew RTL benchmark case.
+Rejected for now: restoring locked skeleton (Ohad cancelled it; two-pass +
+scene contract is the compromise, A/B only with his approval); global rate
+limiter (peak measured 4/min, per-job bucket suffices); GitHub App replacing
+PAT and state-branch migration (real but large, staging/token work needs
+owner setup); thinking A/B (needs controlled runs, not yet measured).
