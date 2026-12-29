@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-29 16:52 UTC",
+ "updated": "2026-12-29 16:53 UTC",
  "issue": 5,
  "task": "בנה דשבורד מעקב הרגלים בעברית RTL עם גרף שבועי וסימון יומי",
  "requests": 17,
@@ -12,7 +12,7 @@
   "limit_rpm": 40,
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
-  "tokens_available": 1.22,
+  "tokens_available": 2.0,
   "admitted": 17,
   "total_wait_s": 0.1,
   "observed_rpm": 4,
@@ -32,8 +32,8 @@
    "note": "בנוי"
   },
   "tester": {
-   "state": "working",
-   "note": "ויזואלי דולג (מודל ראייה לא זמין), לא עבר"
+   "state": "done",
+   "note": "מכני עבר, ויזואלי דולג (לא עבר)"
   },
   "critic": {
    "state": "working",
