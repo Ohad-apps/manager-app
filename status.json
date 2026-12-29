@@ -18,11 +18,13 @@
   },
   "tester": {
    "state": "done",
-   "note": "מכני עבר, ויזואלי דולג (לא עבר)"
+   "note": "מכני עבר, ויזואלי דולג (לא עבר), פורסם באישור הבעלים"
   },
   "critic": {
    "state": "failed",
    "note": "דולג עם השופט הוויזואלי"
   }
- }
+ },
+ "published": "https://ohad-apps.github.io/evolution-lab/",
+ "visual_judge": "skipped (NVIDIA 503) - published unjudged with owner approval, not a pass"
 }
