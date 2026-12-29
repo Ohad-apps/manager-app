@@ -208,6 +208,28 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-28"
+  },
+  {
+   "id": "E-020",
+   "project": "manager-app/evolution-lab",
+   "category": "qa",
+   "error": "QA gate: JS references missing element ids: ['foodCount', 'genCount', 'infoAge', 'infoColor', 'infoEnergy', 'infoPanel', 'infoSense', 'infoSize', 'infoSpeed', 'infoType', 'pauseBtn', 'popCo",
+   "cause": "builder output failed mechanical/identity QA",
+   "fix": "bounded repairs exhausted, visible stop",
+   "check": "identity + mechanical QA gate before publish",
+   "count": 1,
+   "date": "2026-12-29"
+  },
+  {
+   "id": "E-021",
+   "project": "manager-app/evolution-lab",
+   "category": "pipeline",
+   "error": "QA gate failed after repairs: JS references missing element ids: ['foodCount', 'genCount', 'infoAge', 'infoColor', 'infoEnergy', 'infoPanel', 'infoSense', 'infoSize', 'infoSpeed', 'infoType', 'pauseBt",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
