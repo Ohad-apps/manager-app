@@ -68,6 +68,16 @@ reported as skipped, never as passed.
   variables and parameters pass. Builder/repair prompts: define every
   function you call, no invented names. Mechanical QA runs first;
   screenshot and visual judge only when it passes.
+- Skeleton-first assembly: the designer mockup is the locked HTML/CSS
+  skeleton and the lead builder writes ONLY JavaScript (plus optional
+  small CSS overrides); the pipeline injects it before `</body>`. The
+  builder never rewrites HTML, so layout and element ids cannot drift.
+  Repairs return corrected JS only, a small diff instead of a whole-file
+  rewrite. Falls back to whole-file mode only when no usable mockup.
+- JS syntax gate (`node --check`), interaction test (Playwright clicks
+  visible buttons + canvas, runtime errors after clicks fail QA), and a
+  canvas pixel check (blank main canvas fails even if the judge is down).
+  Judge screenshots are downscaled to 720px JPEG before the vision call.
 - GITHUB_TOKEN pushes don't trigger workflows: Pages deploy is dispatched
   explicitly; PAT pushes do trigger, so bot commits carry `[skip ci]`.
   Status is read from raw `main`. Fetch/rebase retry on bot pushes.
