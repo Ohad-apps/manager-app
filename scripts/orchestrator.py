@@ -52,10 +52,13 @@ def explicit_type(title, body):
     return _TYPE_ALIASES.get(m.group(1).strip().lower(), "unknown")
 
 
-def pipeline_for(project_type):
-    """Which pipeline runs a type, or None for stub/unknown."""
+def pipeline_for(project_type, explicit=None):
+    """Which pipeline runs a type, or None for stub/unknown.
+    android-apk runs only when Ohad explicitly chose it in the issue."""
     if project_type in SUPPORTED_TYPES:
         return "web"
+    if project_type == "android-apk" and explicit == "android-apk":
+        return "android-apk"
     return None
 
 
@@ -112,21 +115,18 @@ def validate_plan(plan, explicit=None):
         # Clean path alone is ~6 calls; repairs/retries are normal.
         problems.append("estimated_requests below floor 10: clean path "
                         "is ~6 calls before any repair or retry")
-    # Only implementation steps can leak a multi-file assumption.
-    # Rationale/risks often name style.css/app.js to say they will NOT
-    # be used (live false positive, run 52565433899); negated steps too.
-    neg = ("no ", "not ", "never", "without", "single-file",
-           "single html", "embedded", "inline")
+    # Multi-file contract (owner 2026-12-29): web output is exactly
+    # index.html + style.css + app.js. Plans may name those three;
+    # other file stacks (bundlers, frameworks) are still rejected.
     for step in plan.get("implementation_order", []):
         low = str(step).lower()
-        if any(n in low for n in neg):
-            continue
-        for bad in ("style.css", "app.js", "index.js", "main.js",
-                    "separate file", "multiple files"):
+        for bad in ("webpack", "vite", "npm ", "node_modules",
+                    "react", "vue", "angular", "typescript", ".tsx"):
             if bad in low:
                 problems.append(
-                    f"plan leaks multi-file assumption ({bad}); "
-                    "pipeline output is a single HTML file")
+                    f"plan assumes unsupported stack ({bad}); web "
+                    "contract is index.html + style.css + app.js, "
+                    "no bundler/framework")
     if not isinstance(plan["rationale"], str) or \
             len(plan["rationale"].strip()) < 10:
         problems.append("rationale must be a short explanation string")
@@ -142,7 +142,7 @@ def plan_comment(plan, requests_so_far=0, rate_limit_rpm=40):
     return (
         "תוכנית האורקסטרטור (לפני בנייה):\n\n"
         f"- סוג פרויקט: **{plan['project_type']}**"
-        f" (צינור: {pipeline_for(plan['project_type']) or 'אין עדיין'})\n"
+        f" (צינור: {pipeline_for(plan['project_type'], plan['project_type']) or 'אין עדיין'})\n"
         f"- סקיל ז'אנר: {plan['genre_skill'] or 'ללא'}\n"
         f"- הערכת בקשות מודל: ~{plan['estimated_requests']}"
         f" (מגבלה: {rate_limit_rpm} בקשות/דקה, טוקנים ללא הגבלה)\n"
@@ -161,14 +161,18 @@ def stub_comment(plan):
         head = ("עצרתי לפני בנייה: לא הצלחתי לסווג את סוג הפרויקט "
                 "בביטחון, ואני לא מנחש בשקט.")
         ask = ("אוהד, איזה סוג זה? web / game-web נתמכים עכשיו; "
-               "android-apk / rust / godot עדיין לא. ערוך את שורת "
+               "android-apk נתמך רק בבחירה מפורשת Type: android-apk; "
+               "rust / godot עדיין לא. ערוך את שורת "
                "ה־Type בבקשה או שלח בקשה חדשה עם הסוג המדויק.")
     else:
         head = (f"עצרתי לפני בנייה: סוג הפרויקט **{ptype}** מתוכנן "
                 "אבל הצינור שלו עדיין לא בנוי (stub גלוי).")
         ask = ("אוהד, לא בניתי את זה כאתר במקום זה. האפשרויות: "
-               "(1) לבנות עכשיו את צינור ה־" + ptype + " כפרויקט "
-               "פלטפורמה, (2) לשנות את הבקשה ל־web/game-web, "
+               + ("(1) לאשר APK במפורש: שלח בקשה עם Type: android-apk, "
+                  if ptype == "android-apk" else
+                  "(1) לבנות עכשיו את צינור ה־" + ptype + " כפרויקט "
+                  "פלטפורמה, ")
+               + "(2) לשנות את הבקשה ל־web/game-web, "
                "(3) להשאיר בהמתנה. התוכנית נשמרה ב־plans/ בריפו.")
     tests = "\n".join(f"- {t}" for t in plan["acceptance_tests"])
     return (f"{head}\n\n{ask}\n\n"
