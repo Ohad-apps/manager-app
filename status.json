@@ -13,8 +13,8 @@
    "note": "מוקאפ מוכן ומצולם"
   },
   "lead": {
-   "state": "working",
-   "note": "תיקון 3"
+   "state": "failed",
+   "note": "QA gate failed after repairs: JS calls undefined functions (not defined anywhere"
   },
   "tester": {
    "state": "failed",
