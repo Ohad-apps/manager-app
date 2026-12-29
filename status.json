@@ -1,5 +1,5 @@
 {
- "updated": "2026-12-29 11:51 UTC",
+ "updated": "2026-12-29 11:52 UTC",
  "issue": 3,
  "task": "בנה עיר חיה בעברית RTL. מאות תושבים נעים בין בתים, עבודה וחנות, עם כסף, רעב ואוש",
  "requests": 12,
@@ -17,8 +17,8 @@
    "note": "503 על תמונת מוקאפ, בונה בלי תמונה"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 2 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "JS calls undefined functions (not defined anywhere in the file): ['dtif', 'initS"
   },
   "critic": {
    "state": "idle",
