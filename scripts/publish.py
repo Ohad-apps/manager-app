@@ -231,7 +231,10 @@ def main():
     task = meta["task"]
     dest = resolve_effective(meta.get("destination") or parse_destination(BODY, TITLE))
     name = dest["repo"]
-    spec_md = (f"# {task}\n\n## Spec\n{meta['spec']}\n\n## Design\n"
+    plan = meta.get("plan") or {}
+    spec_md = (f"# {task}\n\n## Orchestrator plan\n"
+               f"{json.dumps(plan, ensure_ascii=False, indent=1)}\n\n"
+               f"## Spec\n{meta['spec']}\n\n## Design\n"
                f"{meta['design']}\n\n## Critique\n{meta['critique']}\n")
     msg = f"generated app from manager issue #{ISSUE}"
 
@@ -288,8 +291,17 @@ def main():
     agent_lines = "\n".join(
         f"- {'✓' if r.get('ok') else '✗'} {a}: {r.get('note','')}"
         for a, r in (meta.get("agent_results") or {}).items())
+    rate = meta.get("rate") or {}
+    judge_line = ("שופט ויזואלי: דולג (לא עבר)" if meta.get("critic_skipped")
+                  else f"שופט ויזואלי: {meta.get('judge_status', 'רץ')}")
     comment(f"הצוות סיים. {action_he}: **Ohad-apps/{name}**\n\n"
-            f"סוכנים (בקשות מודל: {meta.get('requests','?')}):\n{agent_lines}\n\n"
+            f"סוג פרויקט בתוכנית: **{plan.get('project_type', '?')}**"
+            f" (סקיל: {plan.get('genre_skill') or 'ללא'}, "
+            f"הערכה ~{plan.get('estimated_requests', '?')} בקשות)\n"
+            f"{judge_line}\n"
+            f"סוכנים (בקשות מודל: {meta.get('requests','?')}, "
+            f"שיא קצב {rate.get('peak_rpm', '?')}/דקה מתוך "
+            f"{rate.get('limit_rpm', 40)}):\n{agent_lines}\n\n"
             f"- אתר חי: {site_url(dest)}\n"
             f"- ריפו: https://github.com/Ohad-apps/{name}\n"
             f"- {pages_note}\n"

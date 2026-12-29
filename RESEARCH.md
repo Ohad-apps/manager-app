@@ -117,3 +117,72 @@ this is a prompt structure, not a claimed measured gain here.)
 - Canvas drawing spec / genre palette direction in prompts (2026-12-29:
   no evidence found in this research for either; not added. The visual
   judge vs mockup + interaction/pixel gates are the evidenced route.)
+
+## Deterministic orchestrator + typed plan (2026-12-29)
+
+- Centralized coordination contains error amplification (4.4x vs
+  17.2x independent) and wins on parallelizable work; sequential
+  coding degrades under multi-agent variants (Kim et al. above).
+  Anthropic's production system: multi-agent ~15x chat tokens, and
+  coding has fewer truly parallelizable parts than research.
+  https://www.anthropic.com/engineering/multi-agent-research-system
+- Spotify Honk: deterministic verifiers the agent cannot bypass,
+  filtered error output, LLM judge on top; worst failure is
+  CI-passing but functionally wrong code.
+  https://engineering.atspotify.com/2025/12/feedback-loops-background-coding-agents-part-3
+- OpenHands: chronological event stream as state, small action
+  space, built-in benchmark evaluation.
+  https://ai-infrastructure.net/openhands-platform/
+
+Factory consequence: `scripts/orchestrator.py` is deterministic code.
+A planner (high thinking) fills a typed plan JSON (project_type,
+genre_skill, 4-7 acceptance tests, implementation order, risks,
+estimated requests) BEFORE researcher/designer; schema validation is
+deterministic, one concrete-feedback repair, then a visible stop.
+Plan is recorded in `plans/issue-<n>.json` (event stream) and posted
+as an issue comment. Project types: `web` fully supported,
+`game-web` on the web pipeline, `android-apk`/`rust`/`godot` are a
+visible stub (plan recorded, Ohad asked on the issue, never silently
+built as web), `unknown` asks Ohad. An explicit `Type:` line in the
+issue is a hard constraint the planner may not contradict.
+
+## Rate pacing: 40 requests/minute token bucket (2026-12-29)
+
+- Tokens are unlimited for this factory; the binding constraint is
+  NVIDIA's 40 requests/minute. Every model call, retry and parallel
+  helper counts against the same limit.
+- Token bucket: capacity = allowed burst, refill = sustained rate,
+  lazy refill from two numbers (tokens, last refill); a refused
+  request is told when to return (429 + Retry-After, RFC 6585).
+  https://bitsandtheory.com/lessons/system-design-fundamentals/building-blocks/rate-limiting
+  https://algocademy.com/link/?design=rate-limiting
+
+Factory consequence: one shared bucket in the build job, capacity 2
+(admit the researcher+designer parallel pair instantly) + refill
+38/minute, so no 60-second window can exceed 40 admissions. Calls
+queue visibly in the log/status instead of bursting into 429;
+existing 429/502/503 backoff honoring Retry-After stays. Request
+count and observed/peak rate are reported in status.json, meta.json
+and issue comments. Dry-tested with a fake clock
+(scripts/test_orchestrator.py): max 40 admissions in any 60s window
+over a simulated 10 minutes.
+
+## Internal benchmark suite (2026-12-29)
+
+- SWE-bench: fixed real-issue tasks, execution-based grading,
+  resolved/unresolved verdict, failure analysis by stage.
+  https://app.cochat.ai/papers/10.48550/arxiv.2310.06770
+- SWE-bench failure studies: most failures concentrate in
+  iteration/validation loops and strategy synthesis, so track the
+  failing stage, not only pass/fail. https://arxiv.org/html/2509.13941v1
+
+Factory consequence: `benchmarks/benchmarks.json` fixes three tasks
+(evolution issue #1, city issue #3, small dashboard
+benchmark-dashboard) with acceptance criteria. `scripts/benchmark.py`
++ `.github/workflows/benchmark.yml` (workflow_dispatch) dispatch
+builds sequentially (never on top of an active build), then record
+result, failing stage, model requests and judge status in
+`benchmarks/results.json`. A benchmark passes only if publish
+succeeds with the visual judge actually run; judge skipped blocks
+publish (publish.py) unless Ohad gives the one-time
+allow_unjudged_publish flag, which is marked in the issue comment.

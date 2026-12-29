@@ -439,6 +439,17 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-041",
+   "project": "manager-app",
+   "category": "orchestrator-gap",
+   "error": "No typed plan or project-type gate: issue Type line ignored, an android-apk/rust/godot request would silently build as a website; fixed 1.6s pacing serialized parallel admission and reported no rate",
+   "cause": "pipeline assumed every request is a web app; pacing was spacing, not a shared rate budget",
+   "fix": "deterministic orchestrator plan step with schema validation, visible stub stop for android-apk/rust/godot/unknown, shared 40 RPM token bucket (burst 2 + 38/min refill), plan/rate in status and issue comments, benchmark suite",
+   "check": "scripts/test_orchestrator.py dry tests in build job: plan schema, stub, bucket fake-clock max 40/60s, benchmark defs",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }

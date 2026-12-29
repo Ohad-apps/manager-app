@@ -112,3 +112,30 @@ when judge skipped for new repos too; one-time owner flag
 allow_unjudged_publish overrides and is marked. Canvas drawing spec and
 genre palette: no evidence in RESEARCH.md, not added.
 - Two-pass builder: full-file builds invent ids/functions; pass 1 HTML/CSS validated + locked, pass 2 JS only, repairs JS-only unless HTML defect proven.
+
+## Typed plan before building; stub types stop visibly (orchestrator)
+Before 2026-12-29 the pipeline ignored the issue Type line entirely:
+an android/rust/godot request would have been silently built as a
+website. Fix: planner (high thinking) emits a typed plan JSON before
+researcher/designer, deterministic schema validation in
+scripts/orchestrator.py, one concrete-feedback repair then visible
+stop. web/game-web supported; android-apk/rust/godot = visible stub
+(plan recorded in plans/, Ohad asked on the issue); unknown asks.
+Explicit Type line is a hard constraint on the planner.
+
+## Rate is the budget: shared 40 RPM token bucket
+Tokens unlimited, 40 requests/minute is the ceiling. Fixed 1.6s
+spacing serialized admission of the parallel researcher+designer pair
+and reported no rate. Fix: one shared token bucket (burst 2, refill
+38/min, never >40 in any 60s window), all calls/retries/helpers take
+tokens, queueing is logged, observed/peak rate in status + comments,
+Retry-After backoff kept. Dry-test catch: exact-deficit bucket
+sleeps land at 0.9999999999 tokens and livelock on float precision;
+admit within 1e-9 of a full token.
+
+## Benchmarks: fixed tasks, stage taxonomy, judge must run
+Platform changes were judged by whichever build happened next. Fix:
+benchmarks/benchmarks.json (evolution #1, city #3, dashboard),
+sequential dispatch via scripts/benchmark.py / benchmark.yml, results
+registry with pass/fail stage, requests, judge-skip. Skipped judge =
+not a pass and blocks publish without Ohad's one-time flag.

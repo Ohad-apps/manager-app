@@ -25,6 +25,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from destination import parse_destination, describe, resolve_effective
 import attachments as att
+import orchestrator as orch
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = os.environ.get("MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
@@ -36,7 +37,12 @@ TITLE = os.environ.get("ISSUE_TITLE", "")
 BODY = os.environ.get("ISSUE_BODY", "")
 EXTRA = os.environ.get("EXTRA_INSTRUCTION", "").strip()
 AGENTS = ["researcher", "designer", "lead", "tester", "critic"]
-REQUESTS = {"count": 0, "last": 0.0}
+REQUESTS = {"count": 0, "last": 0.0, "stamps": [], "peak_rpm": 0}
+# Shared 40 RPM token bucket (orchestrator.py): burst 2 admits the
+# researcher+designer parallel pair, refill 38/min, so no 60s window
+# exceeds 40 admissions. Tokens unlimited; rate is the constraint.
+BUCKET = orch.TokenBucket(capacity=2, refill_per_minute=38)
+PLAN = {"plan": None}
 _PACE_LOCK = threading.Lock()
 SILENCE_WATCHDOG_S = 120
 
@@ -68,6 +74,14 @@ def commit(paths, message):
 def set_status(task, states):
     data = {"updated": now(), "issue": int(ISSUE) if ISSUE.isdigit() else None,
             "task": task, "requests": REQUESTS["count"],
+            "plan": ({"project_type": PLAN["plan"]["project_type"],
+                      "genre_skill": PLAN["plan"].get("genre_skill"),
+                      "estimated_requests":
+                          PLAN["plan"].get("estimated_requests")}
+                     if PLAN["plan"] else None),
+            "rate": {**BUCKET.snapshot(),
+                     "observed_rpm": observed_rpm(),
+                     "peak_rpm": REQUESTS["peak_rpm"]},
             "agents": {a: {"state": states.get(a, ("idle", ""))[0],
                            "note": states.get(a, ("idle", ""))[1]} for a in AGENTS}}
     (ROOT / "status.json").write_text(json.dumps(data, ensure_ascii=False, indent=1))
@@ -105,15 +119,30 @@ def comment(body):
         print("comment failed:", e)
 
 
-def _pace():
-    """40 RPM free-tier pacing: >=1.6s between model requests (thread-safe,
-    researcher+designer run in parallel)."""
+def observed_rpm():
+    """Model requests admitted in the trailing 60 seconds."""
+    cutoff = time.time() - 60
     with _PACE_LOCK:
-        wait = 1.6 - (time.time() - REQUESTS["last"])
-        if wait > 0:
-            time.sleep(wait)
+        REQUESTS["stamps"] = [t for t in REQUESTS["stamps"] if t > cutoff]
+        return len(REQUESTS["stamps"])
+
+
+def _pace(label=""):
+    """40 RPM token-bucket pacing shared by ALL model calls (parallel
+    researcher+designer admitted under the limit; retries count too).
+    Queues visibly in the log instead of bursting into a 429."""
+    waited = BUCKET.acquire(label)
+    with _PACE_LOCK:
         REQUESTS["last"] = time.time()
         REQUESTS["count"] += 1
+        REQUESTS["stamps"].append(REQUESTS["last"])
+    rpm = observed_rpm()
+    with _PACE_LOCK:
+        REQUESTS["peak_rpm"] = max(REQUESTS["peak_rpm"], rpm)
+    print(f"rate: request #{REQUESTS['count']} ({label or '-'}) "
+          f"admitted, observed {rpm}/min of {BUCKET.limit_rpm} limit"
+          + (f", queued {waited:.1f}s in token bucket" if waited else ""),
+          flush=True)
 
 
 def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, thinking=False, label=""):
@@ -136,7 +165,7 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, th
                    "chat_template_kwargs": {"enable_thinking": bool(thinking)},
                    "messages": [{"role": "system", "content": system},
                                 {"role": "user", "content": content}]}
-        _pace()
+        _pace(label)
         _t0 = time.time()
         req = urllib.request.Request(
             "https://integrate.api.nvidia.com/v1/chat/completions",
@@ -1009,6 +1038,15 @@ def select_skills(text):
     return names, ("\n\n".join(packs))
 
 
+def load_skill_packs(names):
+    packs = []
+    for n in names:
+        f = ROOT / "skills" / f"{n}.md"
+        if f.exists():
+            packs.append(f.read_text()[:4500])
+    return "\n\n".join(packs)
+
+
 def lessons():
     p = ROOT / "registry" / "lessons.md"
     return p.read_text()[:3000] if p.exists() else ""
@@ -1030,12 +1068,94 @@ def main():
         call_model("Reply with OK only.", "ping", 64)
         print(f"life-probe OK: {MODEL}")
 
+
+        # --- Deterministic orchestrator plan step (RESEARCH.md) ---
+        # Planner (high thinking) fills a typed plan; deterministic
+        # schema validation gates it. Invalid = visible stop. Stub
+        # types (android-apk/rust/godot) and unknown: plan recorded,
+        # Ohad asked on the issue, NEVER silently built as web.
+        mark("researcher", "working", "מתכנן: תוכנית מובנית לפני בנייה")
+        explicit = orch.explicit_type(TITLE, BODY)
+        plan_prompt = (
+            "You are the planner of a deterministic software factory. "
+            "Output ONLY a JSON object with exactly these fields: "
+            '{"project_type": "web"|"game-web"|"android-apk"|"rust"|'
+            '"godot"|"unknown", "genre_skill": "canvas-simulation"|'
+            '"game"|"dashboard"|"form-tool"|null, '
+            '"acceptance_tests": [4-7 concrete observable checks], '
+            '"implementation_order": [2-12 ordered steps], '
+            '"risks": [strings], "estimated_requests": int, '
+            '"rationale": str}. '
+            "web = website/web app (fully supported). game-web = "
+            "browser canvas game (supported, web pipeline). "
+            "android-apk/rust/godot = native/other stacks (NOT yet "
+            "supported; say so, never relabel as web). unknown = you "
+            "cannot classify confidently. A request that merely runs "
+            "in a browser on a phone/tablet is web, not android-apk. "
+            "estimated_requests: model calls for the whole build, "
+            "typically 6-15. No code, no prose outside the JSON.")
+        plan_user = (f"Request title: {TITLE}\nDestination: "
+                     f"{describe(dest)}\n"
+                     + (f"Explicit Type constraint from issue: {explicit} "
+                        "(project_type MUST equal this)\n" if explicit else "")
+                     + f"\n{BODY[:6000]}"
+                     + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}"
+                        if EXTRA else ""))
+        plan_required = ["project_type", "acceptance_tests",
+                         "implementation_order", "estimated_requests",
+                         "rationale"]
+        plan = json_stage(plan_prompt, plan_user, plan_required,
+                          "plan", max_tokens=12000, thinking=True,
+                          label="planner")
+        problems = orch.validate_plan(plan, explicit)
+        if problems:
+            # One concrete-feedback repair (self-debugging evidence),
+            # then a visible stop. No silent fixing, no guessing.
+            print("plan schema invalid:", problems)
+            plan = json_stage(
+                plan_prompt + " Your previous plan was invalid: "
+                + "; ".join(problems) + ". Fix exactly those problems.",
+                plan_user + "\n\nPrevious invalid plan:\n"
+                + json.dumps(plan, ensure_ascii=False)[:3000],
+                plan_required, "plan-repair",
+                max_tokens=12000, thinking=True, label="planner-repair")
+            problems = orch.validate_plan(plan, explicit)
+        if problems:
+            raise RuntimeError(
+                "orchestrator plan invalid after one repair, visible "
+                "stop (no build): " + "; ".join(problems))
+        PLAN["plan"] = plan
+        print("PLAN:", json.dumps(plan, ensure_ascii=False))
+        # Record the plan in the repo (event stream), stub or not.
+        plans_dir = ROOT / "plans"
+        plans_dir.mkdir(exist_ok=True)
+        plan_path = plans_dir / f"issue-{ISSUE or 'unknown'}.json"
+        plan_path.write_text(json.dumps(
+            {"issue": int(ISSUE) if ISSUE.isdigit() else None,
+             "task": task, "recorded": now(), "plan": plan,
+             "pipeline": orch.pipeline_for(plan["project_type"])},
+            ensure_ascii=False, indent=1))
+        if orch.pipeline_for(plan["project_type"]) is None:
+            comment(orch.stub_comment(plan))
+            mark("researcher", "failed",
+                 f"סוג {plan['project_type']}: stub, ממתין לאוהד")
+            commit(["status.json", f"plans/{plan_path.name}"],
+                   f"plan recorded, stub stop {plan['project_type']} "
+                   f"issue #{ISSUE}")
+            raise RuntimeError(
+                f"project type {plan['project_type']} is a visible "
+                "stub/unknown: plan recorded in plans/, Ohad asked on "
+                "the issue, not built as web")
+        comment(orch.plan_comment(plan, REQUESTS["count"],
+                                  BUCKET.limit_rpm))
+        mark("researcher", "working",
+             f"תוכנית: {plan['project_type']}, קורא קבצים מצורפים")
+
         existing_html, existing_note = (None, "")
         if dest["mode"] == "existing":
             existing_html, existing_note = fetch_existing_index(dest["repo"])
             print("destination:", describe(dest), "|", existing_note)
 
-        mark("researcher", "working", "קורא קבצים מצורפים")
         attach_summary, attach_warnings = "", []
         images, pdf_texts, attach_warnings = att.collect(BODY)
         if images or pdf_texts:
@@ -1056,8 +1176,17 @@ def main():
             comment("אזהרה: חלק מהקבצים המצורפים לא נקראו, ממשיכים עם "
                     "הבקשה עצמה. לא שקט:\n- " + "\n- ".join(attach_warnings))
 
-        skill_names, skill_text = select_skills(TITLE + "\n" + BODY)
-        print("genre skills loaded (selective):", skill_names)
+        # Genre skill from the validated plan (keyword selection is
+        # only a fallback if the planner named none); hebrew-rtl is
+        # added deterministically for Hebrew requests.
+        if plan.get("genre_skill"):
+            skill_names = [plan["genre_skill"]]
+            if any("\u0590" <= ch <= "\u05ff" for ch in TITLE + BODY):
+                skill_names.append("hebrew-rtl")
+            skill_text = load_skill_packs(skill_names)
+        else:
+            skill_names, skill_text = select_skills(TITLE + "\n" + BODY)
+        print("genre skills loaded (selective, plan-driven):", skill_names)
         skill_block = (f"Genre skill pack(s) {skill_names} - follow "
                        f"them:\n{skill_text}\n\n" if skill_text else "")
         # Researcher (spec) and designer (static mockup) in PARALLEL:
@@ -1075,7 +1204,11 @@ def main():
                 'page (e.g. "clicking pause stops movement", "population '
                 'number changes over time"). No code, no prose.',
                 f"Genre skills selected: {skill_names}. Set genre to the "
-                f"primary one.\nRequest title: {TITLE}\nDestination: {describe(dest)}\n"
+                f"primary one.\nOrchestrator plan (binding): "
+                f"{json.dumps(plan, ensure_ascii=False)}\n"
+                "Your acceptance_tests MUST include the plan's "
+                "acceptance_tests (you may add at most 2).\n"
+                f"Request title: {TITLE}\nDestination: {describe(dest)}\n"
                 f"Existing app: {existing_note}\n\n{BODY[:6000]}"
                 + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else "")
                 + (f"\n\nAttachment summary:\n{attach_summary[:4000]}"
@@ -1110,7 +1243,9 @@ def main():
                 "(placement grid, no overlap, entity shapes/colors, "
                 "labels), forbidden patterns, edge cases. The builder "
                 "receives it verbatim and only executes.",
-                skill_block + f"Request title: {TITLE}\n\n{BODY[:4000]}"
+                skill_block + f"Orchestrator plan: "
+                f"{json.dumps(plan, ensure_ascii=False)}\n"
+                f"Request title: {TITLE}\n\n{BODY[:4000]}"
                 + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""),
                 16000, thinking=True, label="designer")
         with ThreadPoolExecutor(max_workers=2) as ex:
@@ -1208,6 +1343,8 @@ def main():
                 + f"Lessons:\n{lessons()}\n\n"
                 "Acceptance tests your app must pass in the rendered "
                 f"page: {spec.get('acceptance_tests', [])}\n"
+                "Orchestrator implementation order (follow it): "
+                f"{plan.get('implementation_order', [])}\n"
                 "Implement in this order, one section per step with a "
                 "short comment header: 1) state+config 2) element refs "
                 "3) core simulation/logic 4) rendering 5) controls "
@@ -1391,6 +1528,11 @@ def main():
              "visual_repairs": visual_repairs, "locked_ids": locked_ids,
              "mockup_reference": True, "builder_two_pass": True, "skills": skill_names,
              "agent_results": results, "requests": REQUESTS["count"],
+             "plan": plan,
+             "judge_status": ("skipped" if visual_skipped else
+                              f"ran, score {visual_verdict.get('score')}/10"),
+             "rate": {**BUCKET.snapshot(),
+                      "peak_rpm": REQUESTS["peak_rpm"]},
              "spec": json.dumps(spec, ensure_ascii=False, indent=1),
              "design": json.dumps(design, ensure_ascii=False, indent=1),
              "critique": critique}, ensure_ascii=False))
@@ -1412,7 +1554,12 @@ def main():
             commit(["status.json", "registry/errors.json"], f"record failure {slug}")
         except Exception as inner:
             print("failure recording also failed:", inner)
+        plan_note = (f"\nסוג פרויקט בתוכנית: {PLAN['plan']['project_type']}"
+                     if PLAN["plan"] else "")
         comment(f"הבנייה נכשלה ועצרה בצורה גלויה.\n\nשגיאה: `{e}`\n"
+                f"בקשות מודל: {REQUESTS['count']} "
+                f"(שיא קצב {REQUESTS['peak_rpm']}/דקה מתוך "
+                f"{BUCKET.limit_rpm}).{plan_note}\n"
                 "השגיאה נרשמה במרשם. אין fallback שקט למודל אחר.")
         print("FAILED:", e)
         return 1

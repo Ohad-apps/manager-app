@@ -1,0 +1,5 @@
+{
+ "version": 1,
+ "note": "Append-only benchmark registry. Each entry: benchmark id, issue, run id, result, failing stage, model requests, judge status, date. Written by scripts/benchmark.py (or recorded from an observed run, marked source).",
+ "results": []
+}

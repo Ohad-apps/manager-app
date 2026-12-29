@@ -28,7 +28,7 @@ function drawAgents(status){
   $("statusline").innerHTML=AGENTS.map(a=>{
     const s=(status.agents&&status.agents[a.id])||{state:"idle",note:""};
     return `<div class="st"><span><b>${a.name}</b>${s.note?" · "+escapeHtml(s.note):""}</span><span class="pill ${s.state}">${STATE[s.state]||s.state}</span></div>`;
-  }).join("")+(status.updated?`<div class="note">עודכן: ${escapeHtml(status.updated)}${status.issue?" · Issue #"+status.issue:""}${status.requests?" · בקשות מודל: "+status.requests:""}</div>`:"");
+  }).join("")+(status.updated?`<div class="note">עודכן: ${escapeHtml(status.updated)}${status.issue?" · Issue #"+status.issue:""}${status.requests?" · בקשות מודל: "+status.requests:""}${status.plan?" · תוכנית: "+escapeHtml(status.plan.project_type)+(status.plan.genre_skill?"/"+escapeHtml(status.plan.genre_skill):""):""}${status.rate?" · קצב: "+(status.rate.observed_rpm||0)+"/"+status.rate.limit_rpm+" לדקה":""}</div>`:"");
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function loadStatus(){

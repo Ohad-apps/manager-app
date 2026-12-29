@@ -24,12 +24,21 @@ indexes everything.
 2. **Preflight job** checks the publish token and the destination before
    any model quota is spent: explicit new name already taken, or existing
    repo not found = visible stop, no silent rename.
-3. **Build job** calls NVIDIA (`NVIDIA_API_KEY` org secret; default model
+3. **Orchestrator plan** (deterministic, `scripts/orchestrator.py`): a
+   planner with high thinking emits a typed plan JSON (project type,
+   genre skill, 4–7 acceptance tests, implementation order, risks,
+   estimated requests) before researcher/designer; schema validation
+   is deterministic, invalid plan = visible stop. `web` is fully
+   supported, `game-web` uses the web pipeline, `android-apk` /
+   `rust` / `godot` are a visible stub (plan recorded in `plans/`,
+   Ohad asked on the issue, never silently built as web), `unknown`
+   asks Ohad. The plan summary is commented on the issue at start.
+4. **Build job** calls NVIDIA (`NVIDIA_API_KEY` org secret; default model
    `nvidia/nemotron-3.5-super-vl-120b-a12b`, probed alive 2026-12-28; GLM was
    silent in the same probe). One lead writer; helpers around it. Bounded
    repair rounds (max 2). Per-agent status is republished to `status.json`
    at every step, truthfully: only the working agent shows working.
-4. **Publish job** creates exactly the named new repo, or pushes into the
+5. **Publish job** creates exactly the named new repo, or pushes into the
    chosen existing repo at its root (update/repair in place if `index.html`
    already exists; the repo's README/LICENSE are never overwritten),
    enables Pages if needed, updates the gallery index, and comments links.
@@ -171,3 +180,19 @@ manager links to them and the gallery indexes both kinds.
 - Per-model error statistics from the registry
 
 MIT license.
+
+- Rate pacing: tokens unlimited, **40 requests/minute** is the limit.
+  One shared token bucket in the build job (burst 2 for the parallel
+  researcher+designer pair, refill 38/min, never more than 40
+  admissions in any 60s window); every call/retry/helper counts,
+  queueing is logged, observed/peak rate shows in status and issue
+  comments, 429/503 backoff honors Retry-After.
+- Benchmarks: `benchmarks/benchmarks.json` fixes evolution (issue #1),
+  city (issue #3) and a small dashboard (benchmark-dashboard) with
+  acceptance criteria. Run via the **benchmark suite** workflow
+  (workflow_dispatch) or `scripts/benchmark.py --run dashboard`;
+  builds dispatch sequentially and results (pass/fail stage, model
+  requests, judge status) land in `benchmarks/results.json`. A
+  skipped visual judge blocks publish and is never a benchmark pass;
+  only Ohad's one-time `allow_unjudged_publish` flag overrides, marked
+  in the issue comment.

@@ -76,6 +76,8 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+      - name: orchestrator dry tests (plan schema, stub, rate bucket)
+        run: python3 scripts/test_orchestrator.py
       - name: vision intake deps (PDF text + image downscale)
         run: pip install --quiet pypdf Pillow
       - name: visual QA deps (headless Chromium screenshots)
