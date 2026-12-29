@@ -29,7 +29,7 @@
   },
   "lead": {
    "state": "working",
-   "note": "מעבר 2: JS בלבד מול HTML נעול"
+   "note": "תיקון 2"
   },
   "tester": {
    "state": "failed",
