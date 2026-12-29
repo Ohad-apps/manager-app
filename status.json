@@ -17,8 +17,8 @@
    "note": "503 על תמונת מוקאפ, בונה בלי תמונה"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 1 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "JS references missing element ids (not in HTML, locked mockup ids are ['app', 'b"
   },
   "critic": {
    "state": "idle",
