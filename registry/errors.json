@@ -483,6 +483,17 @@
    "check": "visual-skipped flag; screenshots in artifacts",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-045",
+   "project": "manager-app/benchmark-dashboard",
+   "category": "publish",
+   "error": "Publish held: visual judge/critic SKIPPED (vision 503 silence watchdog), mechanical QA alone never publishes (dashboard run 52525773877, 14 requests, peak 4/min)",
+   "cause": "NVIDIA vision safety screening unavailable",
+   "fix": "visible hold, benchmark recorded fail at judge/publish stage, rerun to retry judge; no unjudged publish without owner flag",
+   "check": "publish.py critic_skipped gate; benchmarks/results.json entry",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
