@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-29 12:28 UTC",
+ "updated": "2026-12-29 12:30 UTC",
  "issue": 3,
  "task": "בנה עיר חיה בעברית RTL. מאות תושבים נעים בין בתים, עבודה וחנות, עם כסף, רעב ואוש",
- "requests": 8,
+ "requests": 9,
  "agents": {
   "researcher": {
    "state": "done",
@@ -17,8 +17,8 @@
    "note": "מעבר 2: JS בלבד מול HTML נעול"
   },
   "tester": {
-   "state": "failed",
-   "note": "JS syntax error (node --check): SyntaxError: Unexpected end of input. Fix the sy"
+   "state": "working",
+   "note": "בדיקה 2 מכנית, אז ויזואלית"
   },
   "critic": {
    "state": "idle",
