@@ -615,6 +615,17 @@
    "check": "status + registry + issue comment on every failure",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-057",
+   "project": "manager-app",
+   "category": "policy",
+   "error": "Visual judge NVIDIA 503 blocked publish of mechanically-passing builds (bus issue #8)",
+   "cause": "vision safety screening 503 at every screenshot size; publish hold policy",
+   "fix": "owner policy: publish marked unjudged (gallery/status/issue), mechanical gates unchanged",
+   "check": "publish.py unjudged marking; test_pipeline policy test; benchmark skipped judge != pass",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
