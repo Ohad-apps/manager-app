@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-29 21:09 UTC",
+ "updated": "2026-12-29 21:13 UTC",
  "issue": 8,
  "task": "Build from scratch a complex iPhone web game where you play as a bus driver. Heb",
- "requests": 2,
+ "requests": 4,
  "plan": {
   "project_type": "game-web",
   "genre_skill": "game",
@@ -13,15 +13,15 @@
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
   "tokens_available": 2.0,
-  "admitted": 2,
+  "admitted": 4,
   "total_wait_s": 0.0,
-  "observed_rpm": 2,
-  "peak_rpm": 2
+  "observed_rpm": 0,
+  "peak_rpm": 4
  },
  "agents": {
   "researcher": {
-   "state": "working",
-   "note": "מפרט (במקביל למעצב)"
+   "state": "done",
+   "note": "מפרט מוכן"
   },
   "designer": {
    "state": "working",
