@@ -516,6 +516,17 @@
    "check": "test_orchestrator: leak step fails, negated rationale/risks pass",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-048",
+   "project": "manager-app/benchmark-dashboard",
+   "category": "visual-qa",
+   "error": "visual QA skipped: visual judge 503 (safety screening suspected) on all image variants 720px/q72=49817B, 480px/q58=36677B, 320px/q45=21758B; last error: silence watchdog: HTTP Error 503: Service Unava",
+   "cause": "vision model 503/unavailable after retry",
+   "fix": "reported skipped in status/meta, not passed",
+   "check": "visual-skipped flag; screenshots in artifacts",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
