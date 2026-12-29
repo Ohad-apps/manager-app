@@ -733,6 +733,7 @@ def screenshot_html(html, out_dir, interact=False):
                                 continue
                             if not b.is_visible():
                                 continue
+                            b.scroll_into_view_if_needed(timeout=2000)
                             b.click(timeout=2000)
                             clicked += 1
                             page.wait_for_timeout(350)
@@ -746,6 +747,20 @@ def screenshot_html(html, out_dir, interact=False):
                         except Exception:
                             continue
                     print(f"interaction test: clicked {clicked} buttons")
+                    in_view = page.evaluate("""() => {
+                      const els = document.querySelectorAll(
+                        'button, input, select, [role=button]');
+                      return [...els].some(e => {
+                        const r = e.getBoundingClientRect();
+                        return r.width > 0 && r.top >= 0 &&
+                               r.top < innerHeight && r.bottom > 0;
+                      });
+                    }""")
+                    if buttons and not in_view:
+                        problems.append(
+                            "no control visible in the mobile first "
+                            "viewport; controls are below the fold "
+                            "(mobile-first layout broken)")
                     page.wait_for_timeout(900)
                     page.screenshot(path=str(out_dir / "iphone-after-clicks.png"))
                     canvases = page.evaluate(CANVAS_CHECK_JS)
@@ -911,7 +926,11 @@ def main():
                 "You are the researcher. Output ONLY a JSON object: "
                 '{"name": str, "goal": str, "core_feature": str, '
                 '"screens": [str], "features": [str], "data": str, '
-                '"language": "he"|"en"}. No code, no prose.',
+                '"acceptance_tests": [str], '
+                '"language": "he"|"en"}. acceptance_tests: 4-7 concrete '
+                'observable checks a tester can verify in the rendered '
+                'page (e.g. "clicking pause stops movement", "population '
+                'number changes over time"). No code, no prose.',
                 f"Request title: {TITLE}\nDestination: {describe(dest)}\n"
                 f"Existing app: {existing_note}\n\n{BODY[:6000]}"
                 + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else "")
@@ -974,6 +993,7 @@ def main():
         mark("lead", "working", "בונה JS לתוך שלד המעצב" if skeleton_mode else "בונה")
         html, problems = "", ["not built yet"]
         prev_js, prev_css = "", ""
+        defect_history = []  # RubSE: selected targets, avoid repeats
         visual_verdict, visual_skipped, visual_repairs = {}, False, 0
         for attempt in range(3):  # initial + max 2 bounded repairs
             if skeleton_mode:
@@ -987,6 +1007,12 @@ def main():
                     + FUNCTION_RULE + "\n"
                     + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
                     + f"Lessons:\n{lessons()}\n\n"
+                    "Acceptance tests your JS must pass in the rendered "
+                    f"page: {spec.get('acceptance_tests', [])}\n"
+                    "Implement in this order, one section per step with a "
+                    "short comment header: 1) state+config 2) element "
+                    "refs 3) core simulation/logic 4) rendering 5) "
+                    "controls wiring 6) stats/panels update 7) init+loop. "
                     "Rules: real functionality, wire EVERY control in the "
                     "skeleton, update every stat/panel id with live values, "
                     "animation via requestAnimationFrame, canvas sized to "
@@ -1001,16 +1027,37 @@ def main():
                     "overrides, then ONE ```js block with the complete "
                     "JavaScript. No HTML, no explanation."
                     + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else ""))
-                if problems and attempt:
+                if problems and attempt == 1:
+                    # Evidence: concrete execution feedback + explicit
+                    # must-change instruction + diagnosis before fix
+                    # (self-debugging studies, RESEARCH.md).
                     prompt += ("\n\n" + ID_RULE + FUNCTION_RULE
                                + f"Locked ids: {locked_ids}\n"
                                "REPAIR ROUND: one prioritized focused fix. "
                                "Fix the FIRST/most important problem below, "
                                "keep everything else working, do not "
-                               "redesign. Return the COMPLETE corrected JS "
-                               "(and css block only if needed). "
+                               "redesign. Your returned code MUST differ "
+                               "from the previous JS; returning unchanged "
+                               "code is a failure. Start the JS with one "
+                               "// DIAGNOSIS: comment naming the root "
+                               "cause, then the fix. Return the COMPLETE "
+                               "corrected JS (css block only if needed). "
                                f"Problems in priority order: {problems}\n"
+                               f"Already-targeted defects, do not repeat "
+                               f"or regress: {defect_history}\n"
                                f"Previous JS:\n{prev_js[:9000]}")
+                elif problems and attempt == 2:
+                    # Evidence: anchoring - conditioning on failed code
+                    # reproduces it; fresh resample with only the failure
+                    # summary (blind-resampling / self-repair studies).
+                    prompt += ("\n\n" + ID_RULE + FUNCTION_RULE
+                               + f"Locked ids: {locked_ids}\n"
+                               "FRESH ATTEMPT: previous JS failed twice and "
+                               "is deliberately NOT shown. Write the JS "
+                               "from scratch, simpler than you think: fewer "
+                               "features done correctly beats many broken. "
+                               "Avoid these exact failures: "
+                               f"{defect_history + problems}")
             else:
                 prompt = (
                     "Build a complete single-file web app.\n\n"
@@ -1112,6 +1159,7 @@ def main():
                 visual_verdict = {"skipped": "screenshot capture failed"}
             if not problems:
                 break
+            defect_history.append(problems[0][:160])
             mark("tester", "failed", "; ".join(problems)[:80])
             mark("lead", "working", f"תיקון {attempt + 1}")
         if problems:
