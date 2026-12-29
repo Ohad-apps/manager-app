@@ -95,16 +95,27 @@ def ensure_issue(bench):
     if bench.get("issue"):
         return bench["issue"], False
     spec = bench["create_issue"]
-    # Reuse an existing open benchmark issue with the same title
-    # instead of creating duplicates on rerun.
+    # Reuse an existing benchmark issue with the same title instead
+    # of creating duplicates on rerun. Author MUST be ohadiyy: the
+    # build gate rejects anyone else, and an issue created with
+    # GITHUB_TOKEN (github-actions[bot]) neither passes the gate nor
+    # triggers the build workflow (dashboard attempt 2026-12-29,
+    # issue #4 closed, recreated by owner as #5).
     status, issues = api(
         "GET", f"/repos/{REPO}/issues?state=all&per_page=50")
     if status == 200:
         for issue in issues:
-            if issue.get("title") == spec["title"]:
+            if issue.get("title") == spec["title"] and \
+                    issue.get("user", {}).get("login") == "ohadiyy":
                 bench["issue"] = issue["number"]
                 _save_defs()
                 return bench["issue"], False
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        raise RuntimeError(
+            f"benchmark {bench['id']} has no ohadiyy-authored issue "
+            "yet; create it once as the owner (title from "
+            "benchmarks.json create_issue), then rerun. The runner "
+            "will not create a bot issue that cannot pass the gate.")
     status, data = api("POST", f"/repos/{REPO}/issues",
                        {"title": spec["title"], "body": spec["body"]})
     if status != 201:

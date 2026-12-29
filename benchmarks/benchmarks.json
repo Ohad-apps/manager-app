@@ -44,7 +44,7 @@
    },
    "difficulty": "small",
    "id": "dashboard",
-   "issue": 4,
+   "issue": 5,
    "kind": "dashboard",
    "repo": "benchmark-dashboard"
   }

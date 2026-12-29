@@ -14,6 +14,20 @@
    "note": "two-pass builder rerun (pre-orchestrator code); QA gate failed after repairs: canvas #populationChart and #economyChart blank/near-empty; status/registry commits lost to mid-build platform push conflict (E-042), so request count unknown",
    "source": "observed-run",
    "date": "2026-12-29T12:55:27Z"
+  },
+  {
+   "benchmark": "dashboard",
+   "issue": 5,
+   "run_id": 52525773877,
+   "result": "fail",
+   "stage": "judge/publish",
+   "requests": 14,
+   "judge": "skipped",
+   "plan_type": "web",
+   "peak_rpm": 4,
+   "note": "orchestrator plan web/dashboard est 8 requests, plan comment posted; mechanical QA passed after repairs; visual judge skipped (vision unavailable) so publish held visibly, no unjudged publish; benchmark-dashboard repo not created",
+   "source": "observed-run",
+   "date": "2026-12-29T13:14:35Z"
   }
  ]
 }

@@ -465,11 +465,11 @@
   {
    "id": "E-043",
    "project": "manager-app/benchmark-dashboard",
-   "category": "visual-qa",
-   "error": "visual QA skipped: silence watchdog: HTTP Error 503: Service Unavailable",
-   "cause": "vision model 503/unavailable after retry",
-   "fix": "reported skipped in status/meta, not passed",
-   "check": "visual-skipped flag; screenshots in artifacts",
+   "category": "benchmark-gate",
+   "error": "Benchmark suite run 52525172140 created dashboard issue #4 as github-actions[bot]; bot issue fails ohadiyy gate and GITHUB_TOKEN creation triggers no build, runner timed out waiting for a run",
+   "cause": "runner assumed it could create the benchmark issue itself in Actions",
+   "fix": "runner reuses only ohadiyy-authored issues, refuses bot creation in Actions with visible instruction; owner-created issue #5 is the dashboard benchmark",
+   "check": "benchmark defs carry issue 5; runner author check in ensure_issue",
    "count": 1,
    "date": "2026-12-29"
   }

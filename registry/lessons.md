@@ -154,3 +154,11 @@ working while the build actually failed at QA. Fix: commit() aborts a
 conflicted rebase, resets to origin/main, merges registry entries
 (orchestrator.merge_errors), re-applies status/plans, retries. Still:
 avoid pushing platform changes during an active build when possible.
+
+## Benchmark issues must be owner-authored (bot issue trap)
+Benchmark workflow created dashboard issue #4 with GITHUB_TOKEN:
+author github-actions[bot] fails the ohadiyy gate and GITHUB_TOKEN
+issue creation does not trigger workflows, so the runner waited for a
+run that never came and failed visibly. Fix: runner reuses only
+ohadiyy-authored issues and, in Actions, refuses to create one —
+owner creates it once (#5), runner dispatches it on reruns.
