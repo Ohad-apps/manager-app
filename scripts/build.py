@@ -838,6 +838,36 @@ def fetch_existing_index(repo):
         return None, f"existing-app check failed: {e} (continuing, noted)"
 
 
+GENRE_KEYWORDS = [
+    ("canvas-simulation", ("simulation", "simulate", "evolution", "city",
+     "ecosystem", "agents", "סימולציה", "אבולוציה", "עיר", "תושבים",
+     "יצורים", "מעבדה")),
+    ("game", ("game", "play", "arcade", "puzzle", "משחק", "שחק")),
+    ("dashboard", ("dashboard", "stats", "analytics", "chart", "tracker",
+     "דשבורד", "סטטיסטיקה", "גרף", "מעקב")),
+    ("form-tool", ("calculator", "converter", "form", "planner", "tool",
+     "מחשבון", "ממיר", "טופס", "מתכנן", "כלי")),
+]
+
+def select_skills(text):
+    """Genre skill packs loaded selectively (owner 2026-12-29): only the
+    relevant pack (+ hebrew-rtl for Hebrew) enters designer/builder
+    prompts, never the whole library. Large context is not a reason to
+    dilute attention with irrelevant instructions."""
+    low = (text or "").lower()
+    genre = next((g for g, words in GENRE_KEYWORDS
+                  if any(w in low for w in words)), None)
+    names = [genre] if genre else []
+    if any("\u0590" <= ch <= "\u05ff" for ch in text or ""):
+        names.append("hebrew-rtl")
+    packs = []
+    for n in names:
+        f = ROOT / "skills" / f"{n}.md"
+        if f.exists():
+            packs.append(f.read_text()[:4500])
+    return names, ("\n\n".join(packs))
+
+
 def lessons():
     p = ROOT / "registry" / "lessons.md"
     return p.read_text()[:3000] if p.exists() else ""
@@ -885,6 +915,10 @@ def main():
             comment("אזהרה: חלק מהקבצים המצורפים לא נקראו, ממשיכים עם "
                     "הבקשה עצמה. לא שקט:\n- " + "\n- ".join(attach_warnings))
 
+        skill_names, skill_text = select_skills(TITLE + "\n" + BODY)
+        print("genre skills loaded (selective):", skill_names)
+        skill_block = (f"Genre skill pack(s) {skill_names} - follow "
+                       f"them:\n{skill_text}\n\n" if skill_text else "")
         # Researcher (spec) and designer (static mockup) in PARALLEL:
         # designer works from the request itself, no need to wait for spec.
         mark("researcher", "working", "מפרט (במקביל למעצב)")
@@ -899,7 +933,8 @@ def main():
                 'observable checks a tester can verify in the rendered '
                 'page (e.g. "clicking pause stops movement", "population '
                 'number changes over time"). No code, no prose.',
-                f"Request title: {TITLE}\nDestination: {describe(dest)}\n"
+                f"Genre skills selected: {skill_names}. Set genre to the "
+                f"primary one.\nRequest title: {TITLE}\nDestination: {describe(dest)}\n"
                 f"Existing app: {existing_note}\n\n{BODY[:6000]}"
                 + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else "")
                 + (f"\n\nAttachment summary:\n{attach_summary[:4000]}"
@@ -926,7 +961,7 @@ def main():
                 "These ids become the locked id contract for the builder's "
                 "full file; an element without an id cannot be "
                 "wired up later.",
-                f"Request title: {TITLE}\n\n{BODY[:4000]}"
+                skill_block + f"Request title: {TITLE}\n\n{BODY[:4000]}"
                 + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""),
                 6000)
         with ThreadPoolExecutor(max_workers=2) as ex:
@@ -977,7 +1012,7 @@ def main():
                    "reference only ids that exist in your HTML.\n\n")
                 + FUNCTION_RULE + "\n"
                 + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
-                + f"Lessons:\n{lessons()}\n\n"
+                + skill_block + f"Lessons:\n{lessons()}\n\n"
                 "Acceptance tests your app must pass in the rendered "
                 f"page: {spec.get('acceptance_tests', [])}\n"
                 "Implement in this order, one section per step with a "
@@ -1134,7 +1169,7 @@ def main():
              "existing_app": bool(existing_html), "critic_skipped": critic_skipped,
              "visual_qa": visual_verdict, "visual_skipped": visual_skipped,
              "visual_repairs": visual_repairs, "locked_ids": locked_ids,
-             "mockup_reference": True,
+             "mockup_reference": True, "skills": skill_names,
              "agent_results": results, "requests": REQUESTS["count"],
              "spec": json.dumps(spec, ensure_ascii=False, indent=1),
              "design": json.dumps(design, ensure_ascii=False, indent=1),
