@@ -241,6 +241,28 @@
    "check": "mechanical QA fails immediately naming exact missing ids (getElementById + querySelector), duplicate ids fail; dry tests in test_pipeline.py",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-023",
+   "project": "manager-app/evolution-lab",
+   "category": "qa",
+   "error": "QA gate: runtime JS errors in rendered page: ['randomDNA is not defined', 'randomDNA is not defined']",
+   "cause": "builder output failed mechanical/identity QA",
+   "fix": "bounded repairs exhausted, visible stop",
+   "check": "identity + mechanical QA gate before publish",
+   "count": 1,
+   "date": "2026-12-29"
+  },
+  {
+   "id": "E-024",
+   "project": "manager-app/evolution-lab",
+   "category": "pipeline",
+   "error": "QA gate failed after repairs: runtime JS errors in rendered page: ['randomDNA is not defined', 'randomDNA is not defined']",
+   "cause": "see issue log",
+   "fix": "visible stop, no silent fallback",
+   "check": "status + registry + issue comment on every failure",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }
