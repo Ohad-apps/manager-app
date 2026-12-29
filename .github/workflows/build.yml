@@ -71,8 +71,9 @@ jobs:
         run: python3 scripts/publish.py --preflight
 
   build:
-    # Model job. NVIDIA secret only. MANAGER_GITHUB_TOKEN is NOT in this
-    # job's env, so the model can never see or leak it.
+    # Model job. NVIDIA secret only for models/OpenCode. The publish
+    # token is NOT in this job; OpenCode gets a scrubbed env whitelist
+    # (no GitHub token at all) and an isolated workspace outside repo.
     needs: [resolve, preflight]
     runs-on: ubuntu-latest
     steps:
@@ -81,6 +82,12 @@ jobs:
           fetch-depth: 0
       - name: orchestrator dry tests (plan schema, stub, rate bucket)
         run: python3 scripts/test_orchestrator.py
+      - name: opencode builder dry tests (config, env scrub, allowlist)
+        run: python3 scripts/test_opencode_builder.py
+      - name: install OpenCode (lead builder, build job only)
+        run: |
+          npm install -g opencode-ai@1.19.6
+          opencode --version
       - name: vision intake deps (PDF text + image downscale)
         run: pip install --quiet pypdf Pillow
       - name: visual QA deps (headless Chromium screenshots)
