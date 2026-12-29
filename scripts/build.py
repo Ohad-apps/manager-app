@@ -27,6 +27,7 @@ from destination import parse_destination, describe, resolve_effective
 import attachments as att
 import orchestrator as orch
 import apk as apkmod
+import opencode_builder as ocb
 
 ROOT = Path(__file__).resolve().parent.parent
 MODEL = os.environ.get("MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
@@ -1752,162 +1753,133 @@ def main():
             mockup_img = ["data:image/png;base64," + base64.b64encode(
                 Path(mockup_shot).read_bytes()).decode()]
 
-        def call_pass1(instruction, images):
-            prompt = (
-                "PASS 1 of 2: write ONLY the HTML/CSS structure of this "
-                "multi-file web app (published as index.html + "
-                "style.css + app.js; your <style> becomes style.css). "
-                "NO JavaScript at all: no <script> "
-                "content, no inline onclick/handlers. Pass 2 adds all "
-                "JS later against your locked HTML.\n"
-                "Match the designer mockup reference (layout, colors, "
-                "typography). Realistic sample content everywhere, "
-                "mobile-first, Hebrew RTL if language=he, <title> and "
-                "viewport meta. Canvas elements get explicit CSS "
-                "width/height and never overlay controls (panels "
-                "position relative + z-index above canvas). Controls "
-                "visible in the mobile first viewport.\n"
+        # OpenCode lead builder (owner 2026-12-29): coding-agent loop
+        # in an isolated workspace OUTSIDE this repo. NVIDIA secret
+        # only, scrubbed env (no GitHub token), edit allowlist =
+        # index.html/style.css/app.js, steps/time budgets. It reads
+        # context/ (spec, packet, mockup, skills, lessons), writes
+        # the three files, self-checks with node --check, and our
+        # gates/judge below judge the result exactly as before.
+        oc_ws = Path("/tmp/manager-opencode-workspace")
+        oc_ctx = oc_ws / "context"
+        oc_ctx.mkdir(parents=True, exist_ok=True)
+        (oc_ctx / "spec.json").write_text(
+            json.dumps(spec, ensure_ascii=False, indent=1))
+        (oc_ctx / "plan.json").write_text(
+            json.dumps(plan, ensure_ascii=False, indent=1))
+        (oc_ctx / "packet.md").write_text(packet_block)
+        (oc_ctx / "mockup.html").write_text(mockup_html or "")
+        (oc_ctx / "skills.md").write_text(skill_block)
+        (oc_ctx / "lessons.md").write_text(lessons())
+        if existing_html:
+            (oc_ctx / "existing-index.html").write_text(existing_html)
+        if attach_summary:
+            (oc_ctx / "attachments.md").write_text(attach_summary[:6000])
+
+        def oc_prompt(instruction):
+            return (
+                "You are the lead builder of a software factory. Build "
+                "a complete multi-file web app in THIS directory: "
+                "exactly index.html + style.css + app.js. You may edit "
+                "ONLY those three files. Read context/spec.json, "
+                "context/plan.json, context/packet.md, "
+                "context/mockup.html (visual target), context/skills.md "
+                "and context/lessons.md first.\n"
+                "Contract: index.html links style.css in <head> and "
+                "loads app.js before </body>; no inline <style>/<script> "
+                "logic; no frameworks, no bundler, no external assets "
+                "or APIs. Mobile-first iPhone viewport, controls "
+                "visible and touchable in the first viewport, Hebrew "
+                "RTL if spec language=he, <title> + viewport meta.\n"
                 + (ID_RULE + f"Locked ids, EVERY one must exist as an "
-                   f"element in your HTML: {locked_ids}\n\n"
+                   f"element and be wired in app.js: {locked_ids}\n"
                    if locked_ids else
                    "Give every canvas/button/slider/stat/panel a unique "
-                   "descriptive camelCase id.\n\n")
-                + f"Canonical spec JSON:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
-                + (f"Designer mockup HTML (reference target):\n{mockup_html[:7000]}\n\n"
-                   if mockup_html else "")
-                + packet_block + skill_block
-                + f"Lessons:\n{lessons()}\n\n"
-                + instruction
-                + "\nOutput ONLY the complete HTML/CSS file in a code "
-                  "block, no explanation, no JavaScript."
-                + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""))
-            text = call_model(
-                "You are the lead builder, pass 1: structure and style only.",
-                prompt, 6000, images=images, max_http_retries=2)
-            return fix_mockup(continue_html(extract_html(text)), spec)
-
-        def call_pass2(instruction):
-            prompt = (
-                "PASS 2 of 2: write ONLY the JavaScript for this app. "
-                "The HTML/CSS below is LOCKED pass-1 output: do not "
-                "rewrite it, do not output HTML. Your JS is inserted "
-                "into it by the pipeline before </body>.\n\n"
-                f"LOCKED HTML:\n{pass1_html[:9000]}\n\n"
-                + (ID_RULE + f"Locked ids: {locked_ids}\n\n" if locked_ids else "")
+                   "descriptive camelCase id and wire every one.\n")
                 + FUNCTION_RULE + "\n"
-                + f"Canonical spec JSON:\n{json.dumps(spec, ensure_ascii=False)}\n\n"
-                + (f"Attachments:\n{attach_summary[:3000]}\n\n" if attach_summary else "")
-                + packet_block + skill_block
-                + f"Lessons:\n{lessons()}\n\n"
-                "Acceptance tests your app must pass in the rendered "
-                f"page: {spec.get('acceptance_tests', [])}\n"
-                "Orchestrator implementation order (follow it): "
+                "Define every function you call; reference only element "
+                "ids that exist in index.html. Wire EVERY control, "
+                "update every stat with live values, animation via "
+                "requestAnimationFrame, canvas sized from "
+                "clientWidth/clientHeight with resize handling. "
+                "Realistic sample content everywhere; never show NaN, "
+                "undefined, or empty charts.\n"
+                f"Acceptance tests (must pass in rendered page): "
+                f"{spec.get('acceptance_tests', [])}\n"
+                f"Implementation order: "
                 f"{plan.get('implementation_order', [])}\n"
-                "Implement in this order, one section per step with a "
-                "short comment header: 1) state+config 2) element refs "
-                "3) core simulation/logic 4) rendering 5) controls "
-                "wiring 6) stats/panels update 7) init+loop. Wire EVERY "
-                "control, update every stat/panel id with live values, "
-                "animation via requestAnimationFrame, canvas sized from "
-                "clientWidth/clientHeight, handle resize. External "
-                "data: keyless APIs only, never invent data/endpoints; "
-                "on failure show sample/offline data and finish.\n"
+                "Before finishing: run `node --check app.js`, re-read "
+                "your three files, and verify every getElementById / "
+                "querySelector('#id') in app.js exists in index.html "
+                "and every called function is defined. Fix what you "
+                "find. Then stop. Do not create any other file.\n"
                 + instruction
-                + "\nOutput ONLY JavaScript in a ```js code block, no "
-                  "HTML, no explanation."
-                + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""))
-            text = call_model(
-                "You are the lead builder, pass 2: JavaScript only, "
-                "against locked HTML. Keep JS compact: under 600 lines.",
-                prompt, 9000, max_http_retries=2)
-            return continue_js(extract_js(text))
+                + (f"\nEXTRA EMPHASIS (boss instruction): {EXTRA}"
+                   if EXTRA else ""))
 
         pass1_html, js_code, html = "", "", ""
+        app_files = {}
+        oc_stats_all = []
+        oc_session = None
         problems = ["not built yet"]
         defect_history = []
         visual_verdict, visual_skipped, visual_repairs = {}, False, 0
         for attempt in range(3):  # initial + max 2 bounded repairs
-            need_html = attempt == 0 or html_defect(problems)
-            if need_html:
-                mark("lead", "working",
-                     "מעבר 1: HTML/CSS בלבד" if attempt == 0
-                     else "תיקון מעבר 1: פגם HTML מוכח")
-                if attempt == 0:
-                    instr = "Build the complete structure now."
-                    if existing_html:
-                        instr += ("\nUPDATE pinned to the existing app: "
-                                  "same identity, keep its structure/ids, "
-                                  "smallest HTML/CSS change that satisfies "
-                                  "the request. Current index.html (its JS "
-                                  "is replaced in pass 2):\n"
-                                  f"{strip_scripts(existing_html)[:9000]}")
-                else:
-                    instr = ("PASS-1 REPAIR: fix ONLY these proven HTML/CSS "
-                             f"defects, keep every locked id and the rest "
-                             f"of the layout: {problems}\n"
-                             f"Previous pass-1 HTML:\n{pass1_html[:9000]}")
-                try:
-                    pass1_html = call_pass1(instr, mockup_img)
-                except RuntimeError as e:
-                    if not (mockup_img and "503" in str(e)):
-                        raise
-                    print("pass1 image 503; retrying text-only:", e)
-                    mark("lead", "working", "503 על תמונת מוקאפ, מעבר 1 בלי תמונה")
-                    pass1_html = call_pass1(instr, None)
-                p1 = pass1_problems(pass1_html, spec, locked_ids)
-                if p1:  # one focused pass-1 repair before spending pass 2
-                    print("pass1 validation failed:", p1)
-                    pass1_html = call_pass1(
-                        "PASS-1 REPAIR: fix ONLY these validation defects, "
-                        f"keep every locked id: {p1}\n"
-                        f"Previous pass-1 HTML:\n{pass1_html[:9000]}", None)
-                    p1 = pass1_problems(pass1_html, spec, locked_ids)
-                cand = ROOT / "build-output" / "screenshots"
-                cand.mkdir(parents=True, exist_ok=True)
-                (cand / "pass1.html").write_text(pass1_html)
-                if not p1:
-                    try:  # layout validation screenshot (no JS yet)
-                        shots, _, _ = screenshot_html(pass1_html, cand)
-                        shots[0].rename(cand / "pass1-iphone.png")
-                        shots[1].rename(cand / "pass1-desktop.png")
-                        print("pass1 layout screenshot OK, ids:",
-                              extract_ids(pass1_html))
-                    except Exception as e:
-                        print("pass1 screenshot failed (noted):", e)
-                if p1:
-                    problems = p1
-                    defect_history.append(problems[0][:160])
-                    mark("tester", "failed", "; ".join(problems)[:80])
-                    mark("lead", "working", f"תיקון {attempt + 1}")
-                    continue
-            mark("lead", "working", "מעבר 2: JS בלבד מול HTML נעול")
-            if attempt == 0 or need_html:
-                js_instr = "Write the complete JavaScript now."
-            elif attempt == 1:
-                js_instr = ("JS REPAIR ROUND: one prioritized focused fix. "
-                            "Fix the FIRST/most important problem, keep "
-                            "everything else working. Returned JS MUST "
-                            "differ; start with one // DIAGNOSIS: comment "
-                            "naming the root cause. Problems in priority "
-                            f"order: {problems}\nAlready-targeted defects, "
-                            f"do not repeat/regress: {defect_history}\n"
-                            f"Previous JS:\n{js_code[:9000]}")
+            mark("lead", "working",
+                 "OpenCode בונה" if attempt == 0
+                 else f"OpenCode תיקון {attempt}")
+            if attempt == 0:
+                instr = "Build the complete app now."
+                if existing_html:
+                    instr += (" UPDATE pinned to the existing app in "
+                              "context/existing-index.html: same identity, "
+                              "keep its structure/ids, smallest change "
+                              "that satisfies the request.")
             else:
-                js_instr = ("FRESH JS ATTEMPT: previous JS failed twice "
-                            "and is deliberately NOT shown. Simpler than "
-                            "you think: fewer features done correctly "
-                            "beats many broken. Avoid these exact "
-                            f"failures: {defect_history + problems}")
-            js_code = call_pass2(js_instr)
-            html = assemble(pass1_html, js_code)
-            mark("tester", "working", f"בדיקה {attempt + 1} מכנית, אז ויזואלית")
+                instr = (
+                    "REPAIR ROUND: the factory gates found these "
+                    f"problems, in priority order: {problems}\n"
+                    f"Already-targeted defects, do not regress: "
+                    f"{defect_history}\nFix the FIRST/most important "
+                    "problem with one focused change, keep everything "
+                    "else working, re-run node --check app.js and the "
+                    "id/function self-check, then stop.")
+            stats = ocb.run_opencode(
+                oc_prompt(instr), oc_ws, MODEL, API_KEY,
+                steps=ocb.DEFAULT_STEPS if attempt == 0
+                else ocb.REPAIR_STEPS,
+                session_id=oc_session)
+            oc_session = stats.get("session_id") or oc_session
+            oc_stats_all.append(stats)
+            with _PACE_LOCK:
+                REQUESTS["count"] += stats["steps"]
+                REQUESTS["stamps"].extend(
+                    [time.time()] * stats["steps"])
+            print("opencode attempt", attempt, stats)
+            oc_problems, app_files = ocb.validate_workspace(oc_ws)
+            js_code = app_files.get("app.js", "")
+            index_html = app_files.get("index.html", "")
+            css_code = app_files.get("style.css", "")
+            # Assembled inline version for gates/screenshot (same code).
+            html = re.sub(r'<link[^>]*href="style\.css"[^>]*>',
+                          "<style>\n" + css_code + "\n</style>",
+                          index_html, flags=re.I)
+            if "<style>" not in html:
+                html = html.replace("</head>",
+                                    "<style>\n" + css_code
+                                    + "\n</style></head>", 1)
+            html = assemble(html, js_code)
+            pass1_html = html
+            mark("tester", "working",
+                 f"בדיקה {attempt + 1} מכנית, אז ויזואלית")
             cand = ROOT / "build-output" / "screenshots"
             cand.mkdir(parents=True, exist_ok=True)
             (cand / "candidate.html").write_text(html)
             (cand / "candidate.js").write_text(js_code)
-            problems = qa_gate(html, spec, locked_ids)
+            problems = oc_problems + multifile_problems(app_files) \
+                + qa_gate(html, spec, locked_ids)
             if not js_code.strip():
-                problems = ["pass 2 returned no JavaScript"] + problems
+                problems = ["opencode produced no JavaScript"] + problems
             shot_paths, console_errors = [], []
             if not problems:
                 try:
@@ -1915,12 +1887,14 @@ def main():
                         screenshot_html(html, cand, interact=True)
                     problems = problems + interact_problems
                 except Exception as e:
-                    shot_paths, console_errors = [], [f"screenshot failed: {e}"]
+                    shot_paths, console_errors = [], \
+                        [f"screenshot failed: {e}"]
                     print("screenshot capture failed:", e)
             js_errors = [e for e in console_errors
                          if "favicon" not in e.lower()]
             if js_errors:
-                problems = problems + [f"runtime JS errors in rendered page: {js_errors[:3]}"]
+                problems = problems + [
+                    f"runtime JS errors in rendered page: {js_errors[:3]}"]
             if not problems and shot_paths:
                 mark("tester", "working", "בדיקה ויזואלית: שופט צילומי מסך")
                 mark("critic", "working", "מבקר בתוך השופט הוויזואלי")
@@ -1977,9 +1951,8 @@ def main():
 
         out = ROOT / "build-output"
         out.mkdir(exist_ok=True)
-        # Multi-file contract: index.html + style.css + app.js split
-        # deterministically from two-pass output; per-file gates here.
-        app_files = split_files(pass1_html, js_code)
+        # Multi-file contract: OpenCode wrote the three files
+        # directly; per-file gates re-checked here before publish.
         mf = multifile_problems(app_files)
         if mf:
             raise RuntimeError("multi-file contract failed: " + "; ".join(mf))
@@ -1992,7 +1965,8 @@ def main():
              "existing_app": bool(existing_html), "critic_skipped": critic_skipped,
              "visual_qa": visual_verdict, "visual_skipped": visual_skipped,
              "visual_repairs": visual_repairs, "locked_ids": locked_ids,
-             "mockup_reference": True, "builder_two_pass": True,
+             "mockup_reference": True, "builder_opencode": True,
+             "opencode": oc_stats_all,
              "files": sorted(app_files), "project_type": plan["project_type"], "skills": skill_names,
              "agent_results": results, "requests": REQUESTS["count"],
              "plan": plan,
