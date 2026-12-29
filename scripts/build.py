@@ -1170,6 +1170,8 @@ def main():
                 "the issue, not built as web")
         comment(orch.plan_comment(plan, REQUESTS["count"],
                                   BUCKET.limit_rpm))
+        commit(["status.json", f"plans/{plan_path.name}"],
+               f"plan recorded {plan['project_type']} issue #{ISSUE}")
         mark("researcher", "working",
              f"תוכנית: {plan['project_type']}, קורא קבצים מצורפים")
 
