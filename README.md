@@ -68,12 +68,15 @@ reported as skipped, never as passed.
   variables and parameters pass. Builder/repair prompts: define every
   function you call, no invented names. Mechanical QA runs first;
   screenshot and visual judge only when it passes.
-- Skeleton-first assembly: the designer mockup is the locked HTML/CSS
-  skeleton and the lead builder writes ONLY JavaScript (plus optional
-  small CSS overrides); the pipeline injects it before `</body>`. The
-  builder never rewrites HTML, so layout and element ids cannot drift.
-  Repairs return corrected JS only, a small diff instead of a whole-file
-  rewrite. Falls back to whole-file mode only when no usable mockup.
+- No skeleton (owner decision 2026-12-29): the designer mockup is a
+  visual reference target only; the lead builder writes the complete
+  HTML/CSS/JS file to match it. Locked mockup ids remain the contract
+  (new element allowed only with its HTML in the same output), and all
+  gates stay: function/syntax, runtime errors, Playwright interaction
+  clicks, canvas pixel check, visual judge vs mockup, focused repair.
+- Visual judge skipped = publish held for new and existing repos alike.
+  Only a one-time owner approval (`allow_unjudged_publish` dispatch
+  input) overrides, marked in the issue comment.
 - JS syntax gate (`node --check`), interaction test (Playwright clicks
   visible buttons + canvas, runtime errors after clicks fail QA), and a
   canvas pixel check (blank main canvas fails even if the judge is down).
