@@ -2,7 +2,7 @@
  "updated": "2026-12-29 10:56 UTC",
  "issue": 3,
  "task": "בנה עיר חיה בעברית RTL. מאות תושבים נעים בין בתים, עבודה וחנות, עם כסף, רעב ואוש",
- "requests": 4,
+ "requests": 6,
  "agents": {
   "researcher": {
    "state": "done",
@@ -18,7 +18,7 @@
   },
   "tester": {
    "state": "working",
-   "note": "בדיקה ויזואלית: שופט צילומי מסך"
+   "note": "ויזואלי דולג (מודל ראייה לא זמין), לא עבר"
   },
   "critic": {
    "state": "working",
