@@ -13,8 +13,8 @@
    "note": "מוקאפ מוכן ומצולם"
   },
   "lead": {
-   "state": "idle",
-   "note": ""
+   "state": "working",
+   "note": "בונה קובץ מלא לפי מוקאפ"
   },
   "tester": {
    "state": "idle",
