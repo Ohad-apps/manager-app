@@ -132,3 +132,40 @@ noise_js = with_js(
 assert build.undefined_function_calls(noise_js) == [], \
     build.undefined_function_calls(noise_js)
 print("function-gate tests OK")
+
+# Skeleton-first assembly: designer HTML locked, builder JS only
+skel = ('<!doctype html><html><head><title>Coffee Timer</title>'
+        '<meta name="viewport" content="width=device-width">'
+        '<style>body{margin:0}</style></head><body dir="rtl">'
+        '<h1>Coffee Timer</h1><canvas id="simCanvas"></canvas>'
+        '<button id="pauseBtn">Pause</button><span id="statPop">0</span>'
+        '<div id="statsChart"></div>' + 'x' * 900 + '</body></html>')
+js, css = build.extract_js_css(
+    "```css\n#pauseBtn{color:red}\n```\n```js\n"
+    "function tick(){document.getElementById('statPop').textContent='1';}"
+    "document.getElementById('pauseBtn').onclick=tick;tick();\n```")
+assert "color:red" in css and "function tick" in js
+assembled = build.assemble_skeleton(skel, js, css)
+assert assembled.count('id="pauseBtn"') == 1
+assert build.qa_gate(assembled, spec,
+                     build.extract_ids(skel)) == [], \
+    build.qa_gate(assembled, spec, build.extract_ids(skel))
+# Builder JS inventing an id still fails against locked skeleton
+bad = build.assemble_skeleton(skel, "document.getElementById('nope');")
+assert any("missing element ids" in p
+           for p in build.qa_gate(bad, spec, build.extract_ids(skel)))
+# Raw JS / script-tag output also parsed
+js2, _ = build.extract_js_css("<script>let a=1;</script>")
+assert js2 == "let a=1;"
+js3, _ = build.extract_js_css("const b = 2;")
+assert js3 == "const b = 2;"
+# Syntax gate: broken JS fails statically (node), valid passes
+broken = build.assemble_skeleton(skel, "function tick( { return 1; }")
+probs = build.qa_gate(broken, spec, build.extract_ids(skel))
+assert any("syntax" in p for p in probs), probs
+print("skeleton + syntax tests OK")
+fixed = build.fix_skeleton("<html><head></head><body>x</body></html>",
+                           {"name": "מעבדת אבולוציה", "language": "he"})
+assert 'name="viewport"' in fixed and "<title>מעבדת אבולוציה</title>" in fixed
+assert 'dir="rtl"' in fixed
+print("fix-skeleton tests OK")
