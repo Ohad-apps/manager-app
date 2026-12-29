@@ -10,6 +10,15 @@
    "type": "platform"
   },
   {
+   "name": "busdriver",
+   "he": "Build from scratch a complex iPhone web ",
+   "desc": "Build from scratch a complex iPhone web game where you play as a bus driver. Hebrew RTL, mobile-first, full-screen. (פורסם בלי שיפוט ויזואלי: שופט NVIDIA החזיר 503/דולג, לפי מדיניות הבעלים)",
+   "type": "site",
+   "repo": "busdriver",
+   "site": "https://ohad-apps.github.io/busdriver/",
+   "visual_judge": "skipped-503-unjudged"
+  },
+  {
    "name": "stress_testcity",
    "he": "עיר חיה",
    "desc": "סימולציית תושבים, כלכלה ומזג אוויר",
