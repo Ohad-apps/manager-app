@@ -205,3 +205,8 @@ assert build.html_defect(["no control visible in the mobile first viewport"])
 assert not build.html_defect(["JS calls undefined functions: ['draw']"])
 assert not build.html_defect(["canvas #simCanvas is blank/near-empty"])
 print("two-pass builder tests OK")
+assert build.js_incomplete("function tick(){ if (x) {")
+assert not build.js_incomplete("function tick(){ return '}'; } tick();")
+build.call_model = lambda system, user, max_tokens=800, images=None: "} }"
+assert build.continue_js("function tick(){ if (x) {").endswith("} }")
+print("js continuation tests OK")
