@@ -1767,10 +1767,10 @@ def main():
             json.dumps(spec, ensure_ascii=False, indent=1))
         (oc_ctx / "plan.json").write_text(
             json.dumps(plan, ensure_ascii=False, indent=1))
-        (oc_ctx / "packet.md").write_text(packet_block)
-        (oc_ctx / "mockup.html").write_text(mockup_html or "")
-        (oc_ctx / "skills.md").write_text(skill_block)
-        (oc_ctx / "lessons.md").write_text(lessons())
+        (oc_ctx / "packet.md").write_text(packet_block[:9000])
+        (oc_ctx / "mockup.html").write_text((mockup_html or "")[:9000])
+        (oc_ctx / "skills.md").write_text(skill_block[:7000])
+        (oc_ctx / "lessons.md").write_text(lessons()[:4000])
         if existing_html:
             (oc_ctx / "existing-index.html").write_text(existing_html)
         if attach_summary:
@@ -1808,7 +1808,10 @@ def main():
                 f"{spec.get('acceptance_tests', [])}\n"
                 f"Implementation order: "
                 f"{plan.get('implementation_order', [])}\n"
-                "Before finishing: run `node --check app.js`, re-read "
+                "Write index.html FIRST, then style.css, then app.js, "
+                "one file per step; do not spend steps summarizing "
+                "context. Before finishing: run exactly "
+                "`node --check app.js` as a single command, re-read "
                 "your three files, and verify every getElementById / "
                 "querySelector('#id') in app.js exists in index.html "
                 "and every called function is defined. Fix what you "
@@ -1824,7 +1827,8 @@ def main():
         problems = ["not built yet"]
         defect_history = []
         visual_verdict, visual_skipped, visual_repairs = {}, False, 0
-        for attempt in range(3):  # initial + max 2 bounded repairs
+        empty_retry_used = False
+        for attempt in range(4):  # initial + max 2 repairs + 1 empty retry
             mark("lead", "working",
                  "OpenCode בונה" if attempt == 0
                  else f"OpenCode תיקון {attempt}")
@@ -1922,6 +1926,13 @@ def main():
                 visual_verdict = {"skipped": "screenshot capture failed"}
             if not problems:
                 break
+            if not app_files and not empty_retry_used:
+                # Attempt produced nothing (model length limit while
+                # reading context, run 52588512246): one free retry,
+                # does not consume a repair round.
+                empty_retry_used = True
+                print("opencode produced no files; free retry")
+                continue
             defect_history.append(problems[0][:160])
             mark("tester", "failed", "; ".join(problems)[:80])
             mark("lead", "working", f"תיקון {attempt + 1}")
