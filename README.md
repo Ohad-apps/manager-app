@@ -7,7 +7,7 @@
 Ohad is the boss. He writes a request in the manager office, submits it as a
 GitHub issue from his own account, and a team of NVIDIA-model agents builds it:
 researcher (spec) and designer (static HTML/CSS mockup) in parallel, one lead
-builder (writes the core, matching the mockup screenshot), tester (mechanical
+builder in two passes (HTML/CSS, then JS against it), tester (mechanical
 + visual QA), critic merged into the visual judge. Ohad picks the destination in the
 manager: a **new repo** with a name he chooses, or an **existing repo** the
 agents focus on and work on at its root. No folder option. The gallery
@@ -68,12 +68,16 @@ reported as skipped, never as passed.
   variables and parameters pass. Builder/repair prompts: define every
   function you call, no invented names. Mechanical QA runs first;
   screenshot and visual judge only when it passes.
-- No skeleton (owner decision 2026-12-29): the designer mockup is a
-  visual reference target only; the lead builder writes the complete
-  HTML/CSS/JS file to match it. Locked mockup ids remain the contract
-  (new element allowed only with its HTML in the same output), and all
-  gates stay: function/syntax, runtime errors, Playwright interaction
-  clicks, canvas pixel check, visual judge vs mockup, focused repair.
+- Two-pass builder (owner decision 2026-12-29, replacing both the
+  locked skeleton and full-file builds): pass 1 the builder writes
+  HTML/CSS only (no JS/handlers), validated for locked mockup ids and
+  layout-screenshotted; pass 2 it writes JS only against the locked
+  pass-1 HTML + instruction packet + genre skill, and the pipeline
+  assembles the file. Repairs are JS-only unless an HTML defect is
+  proven (missing locked ids, layout/controls), then pass-1 repair +
+  fresh JS. All gates stay: locked ids, function/syntax, runtime
+  errors, Playwright interaction clicks, canvas pixel check, visual
+  judge vs mockup, focused repair, judge-skipped holds publish.
 - Genre skill library (`skills/`): instruction/example packs loaded
   selectively per request type (canvas-simulation, game, dashboard,
   form-tool, + hebrew-rtl for Hebrew) into designer/builder prompts
