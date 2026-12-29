@@ -1,40 +1,38 @@
 {
  "issue": 5,
  "task": "בנה דשבורד מעקב הרגלים בעברית RTL עם גרף שבועי וסימון יומי",
- "recorded": "2026-12-29 16:43 UTC",
+ "recorded": "2026-12-29 17:11 UTC",
  "plan": {
   "project_type": "web",
   "genre_skill": "dashboard",
   "acceptance_tests": [
-   "Page loads with RTL Hebrew layout and displays exactly 5 habit rows, each with a large daily check button.",
-   "Toggling a habit for today immediately updates the large daily completion percentage and persists the state in localStorage.",
-   "The 7-day bar chart reflects today's completion and redraws when any habit is checked or unchecked.",
-   "Weekly reset button clears all habit checkmarks for the current week and returns the chart to zero.",
-   "On mobile viewports, touch targets are at least 44px and the layout stacks vertically without horizontal scroll.",
-   "Refreshing the browser restores previously saved habit states and chart data from localStorage.",
-   "No external data or network calls are made; all data originates from local defaults or user interaction."
+   "Page loads with dir=rtl, lang=he, and exactly 5 habit rows visible with Hebrew labels",
+   "Clicking a habit's today toggle marks it complete for today, persists after page refresh, and the button reflects the selected state",
+   "Large daily completion percentage updates immediately after any toggle and calculates out of 5 habits (0%, 20%, 40%, 60%, 80%, 100%)",
+   "7-day bar chart renders exactly 7 bars and updates bar heights when habits are toggled for dates within the window",
+   "Reset week button clears all habit completion data, returns percentage to 0%, and clears all chart bars",
+   "Habit state survives browser reload via localStorage with no external or internet data",
+   "Mobile-first layout has touch targets at least 44px and readable Hebrew on narrow screens such as 375px width"
   ],
   "implementation_order": [
-   "Scaffold new repo Ohad-apps/benchmark-dashboard with static HTML/CSS/JS structure.",
-   "Implement RTL Hebrew layout with mobile-first CSS, large touch targets, and 5 habit rows.",
-   "Add daily check buttons per habit with visual active/inactive states.",
-   "Implement localStorage auto-save/load for habit completion states keyed by date.",
-   "Compute and render the large daily completion percentage.",
-   "Build the 7-day bar chart that reads from localStorage and updates on toggle.",
-   "Add weekly reset button that clears current week data and refreshes the UI.",
-   "Test on mobile viewport and verify no horizontal scroll and accessible tap sizes.",
-   "Verify no external network dependencies and local-only sample data.",
-   "Run final QA against acceptance tests and commit to the repo."
+   "Scaffold index.html with dir=rtl, lang=he, meta viewport, 5 habit rows, toggle buttons, large percentage display, 7-day chart container, reset button, and links to style.css and app.js",
+   "Write style.css with mobile-first RTL layout, logical CSS properties, Hebrew font fallback, >=44px touch targets, and bar chart styling",
+   "Implement app.js localStorage save/load functions keyed by date for the 5 habits",
+   "Implement today toggle logic that writes per-date completion state and triggers UI refresh",
+   "Implement daily completion percentage calculation (completed/5) and large-text display update",
+   "Implement 7-day bar chart rendering for the last 7 days including today that redraws on every state change",
+   "Implement reset week button that clears localStorage habit data and resets percentage and chart to zero",
+   "Verify RTL Hebrew layout, persistence across reload, mobile responsiveness, and no external data dependencies"
   ],
   "risks": [
-   "localStorage may be blocked or quota-limited in private browsing modes.",
-   "RTL layout can break on older browsers or mobile webviews.",
-   "Date boundary handling at midnight may misattribute or reset checks.",
-   "Chart sizing may overflow on very small mobile screens.",
-   "Repo name Ohad-apps/benchmark-dashboard may already be taken, blocking creation."
+   "localStorage may be blocked or quota-limited in private browsing or incognito mode",
+   "Date boundary at midnight may require a page reload or date check to reset today's toggles",
+   "Hebrew RTL layout could break on older browsers without logical CSS properties such as margin-inline-start",
+   "Bar chart scaling may overflow or become unreadable on very small mobile screens",
+   "Multiple open tabs may overwrite each other's localStorage state without storage event synchronization"
   ],
-  "estimated_requests": 10,
-  "rationale": "The request is explicitly constrained to web and describes a website/web app: Hebrew RTL habit dashboard with localStorage persistence, a weekly chart, and mobile-first controls. This matches project_type web and genre_skill dashboard. It is not an Android APK, Rust, or Godot project merely because it targets mobile browsers. Estimated 10 model calls cover scaffolding, UI, state logic, chart rendering, persistence, reset functionality, mobile QA, and finalization."
+  "estimated_requests": 12,
+  "rationale": "The issue explicitly constrains Type to web and requests a website using index.html+style.css+app.js with no bundler. It is a Hebrew RTL habit-tracking dashboard with local persistence, matching the dashboard genre and web pipeline. There are no Android-native or Rust/Godot indicators, so it must not be relabeled."
  },
  "pipeline": "web"
 }
