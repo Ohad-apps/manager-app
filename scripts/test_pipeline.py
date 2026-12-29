@@ -133,46 +133,51 @@ assert build.undefined_function_calls(noise_js) == [], \
     build.undefined_function_calls(noise_js)
 print("function-gate tests OK")
 
-# Skeleton-first assembly: designer HTML locked, builder JS only
-skel = ('<!doctype html><html><head><title>Coffee Timer</title>'
-        '<meta name="viewport" content="width=device-width">'
-        '<style>body{margin:0}</style></head><body dir="rtl">'
-        '<h1>Coffee Timer</h1><canvas id="simCanvas"></canvas>'
+# No skeleton (owner 2026-12-29): builder writes the FULL file; mockup
+# is reference only. Locked ids are a contract: JS refs must exist as
+# elements in the builder's own HTML (new element + ref together = OK).
+mockup = ('<!doctype html><html><head><title>Coffee Timer</title>'
+        '<meta name="viewport" content="width=device-width"></head>'
+        '<body><h1>Coffee Timer</h1><canvas id="simCanvas"></canvas>'
         '<button id="pauseBtn">Pause</button><span id="statPop">0</span>'
         '<div id="statsChart"></div>' + 'x' * 900 + '</body></html>')
-js, css = build.extract_js_css(
-    "```css\n#pauseBtn{color:red}\n```\n```js\n"
-    "function tick(){document.getElementById('statPop').textContent='1';}"
-    "document.getElementById('pauseBtn').onclick=tick;tick();\n```")
-assert "color:red" in css and "function tick" in js
-assembled = build.assemble_skeleton(skel, js, css)
-assert assembled.count('id="pauseBtn"') == 1
-assert build.qa_gate(assembled, spec,
-                     build.extract_ids(skel)) == [], \
-    build.qa_gate(assembled, spec, build.extract_ids(skel))
-# Builder JS inventing an id still fails against locked skeleton
-bad = build.assemble_skeleton(skel, "document.getElementById('nope');")
-assert any("missing element ids" in p
-           for p in build.qa_gate(bad, spec, build.extract_ids(skel)))
-# Raw JS / script-tag output also parsed
-js2, _ = build.extract_js_css("<script>let a=1;</script>")
-assert js2 == "let a=1;"
-js3, _ = build.extract_js_css("const b = 2;")
-assert js3 == "const b = 2;"
+locked = build.extract_ids(mockup)
+full = mockup.replace('</body>',
+    "<script>function tick(){document.getElementById('statPop')"
+    ".textContent='1';}document.getElementById('pauseBtn')"
+    ".onclick=tick;tick();</script></body>")
+assert build.qa_gate(full, spec, locked) == [], build.qa_gate(full, spec, locked)
+# New element added to HTML in same output passes
+full_new = full.replace('</body>',
+    '<div id="extraPanel"></div><script>document.getElementById('
+    "'extraPanel');</script></body>")
+assert not any("missing element ids" in p
+               for p in build.qa_gate(full_new, spec, locked))
+# JS inventing an id without the element fails, exact name
+bad = full.replace('</body>',
+    "<script>document.getElementById('nope');</script></body>")
+assert any("missing element ids" in p and "nope" in p
+           for p in build.qa_gate(bad, spec, locked))
 # Syntax gate: broken JS fails statically (node), valid passes
-broken = build.assemble_skeleton(skel, "function tick( { return 1; }")
-probs = build.qa_gate(broken, spec, build.extract_ids(skel))
+broken = full.replace('</body>',
+    "<script>function tick( { return 1; }</script></body>")
+probs = build.qa_gate(broken, spec, locked)
 assert any("syntax" in p for p in probs), probs
-print("skeleton + syntax tests OK")
-fixed = build.fix_skeleton("<html><head></head><body>x</body></html>",
+print("full-file + locked-id + syntax tests OK")
+fixed = build.fix_mockup("<html><head></head><body>x</body></html>",
                            {"name": "מעבדת אבולוציה", "language": "he"})
 assert 'name="viewport"' in fixed and "<title>מעבדת אבולוציה</title>" in fixed
 assert 'dir="rtl"' in fixed
-print("fix-skeleton tests OK")
-dyn = build.assemble_skeleton(
-    skel, "const t=document.createElement('div');t.id='evo-toast';"
-          "document.body.appendChild(t);"
-          "document.getElementById('evo-toast');")
+print("fix-mockup tests OK")
+dyn = full.replace('</body>',
+    "<script>const t=document.createElement('div');t.id='evo-toast';"
+    "document.body.appendChild(t);"
+    "document.getElementById('evo-toast');</script></body>")
 assert not any("missing element ids" in p for p in
-               build.qa_gate(dyn, spec, build.extract_ids(skel)))
+               build.qa_gate(dyn, spec, locked))
 print("dynamic-id tests OK")
+# Publish policy: judge skipped holds new repos too (source check)
+pub = (Path(__file__).resolve().parent / "publish.py").read_text()
+assert "ALLOW_UNJUDGED_PUBLISH" in pub
+assert "existing_app" not in pub.split("unjudged_approved")[1].split("html =")[0]
+print("unjudged-publish policy tests OK")
