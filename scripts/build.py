@@ -734,10 +734,12 @@ def screenshot_html(html, out_dir, interact=False):
                             if not b.is_visible():
                                 continue
                             b.scroll_into_view_if_needed(timeout=2000)
-                            b.click(timeout=2000)
+                            b.click(timeout=3000)
                             clicked += 1
                             page.wait_for_timeout(350)
-                        except Exception:
+                        except Exception as e:
+                            print("click failed:", label[:30],
+                                  str(e)[:220].replace("\n", " "))
                             continue
                     for c in page.query_selector_all("canvas")[:2]:
                         try:
@@ -1121,6 +1123,10 @@ def main():
             # Mechanical/static QA FIRST (ids, undefined functions, ...).
             # Screenshot only when it passes: no point rendering, judging
             # or spending vision quota on code that statically cannot run.
+            # Candidate always saved as artifact for diagnosis, even
+            # when QA fails (publish only uses it on BUILD OK).
+            cand = ROOT / "build-output"; cand.mkdir(exist_ok=True)
+            (cand / "candidate.html").write_text(html)
             problems = qa_gate(html, spec, locked_ids)
             shot_paths, console_errors = [], []
             if not problems:
