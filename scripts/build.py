@@ -631,6 +631,11 @@ def qa_gate(html, spec, locked_ids=None):
     # Runtime crash class: JS referencing element ids that do not exist
     # (evolution-lab 2026-12-28: resetBtn vs btnReset, QA passed, app dead).
     ids = set(extract_ids(html))
+    # Dynamically created elements count: el.id='x', setAttribute, or
+    # id="x" inside a JS template string injected into the DOM.
+    ids |= set(re.findall(r"\.id\s*=\s*['\"]([^'\"]+)['\"]", html))
+    ids |= set(re.findall(
+        r"setAttribute\(\s*['\"]id['\"]\s*,\s*['\"]([^'\"]+)['\"]", html))
     refs = js_id_refs(html)
     missing = sorted(refs - ids)
     if missing:
@@ -729,7 +734,10 @@ def screenshot_html(html, out_dir, interact=False):
                     for b in buttons[:14]:
                         label = ""
                         try:
-                            label = (b.inner_text(timeout=500) or "").strip()
+                            try:
+                                label = (b.inner_text(timeout=500) or "").strip()
+                            except Exception:
+                                label = 
                             if any(s in label.lower() for s in SKIP_CLICK):
                                 continue
                             if not b.is_visible():
