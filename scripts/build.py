@@ -719,7 +719,17 @@ def screenshot_html(html, out_dir, interact=False):
             page.on("console", lambda m: errors.append(m.text[:200])
                     if m.type == "error" else None)
             page.on("pageerror", lambda e: errors.append(str(e)[:200]))
-            page.set_content(html, wait_until="load", timeout=30000)
+            # Serve on a fake http origin: set_content is an opaque
+            # origin where localStorage throws (false QA failure).
+            def _route(route):
+                if route.request.url.startswith("http://manager.test/"):
+                    route.fulfill(status=200, content_type="text/html",
+                                  body=html)
+                else:
+                    route.continue_()
+            page.route("**/*", _route)
+            page.goto("http://manager.test/app", wait_until="load",
+                      timeout=30000)
             page.wait_for_timeout(1800)  # let animation/canvas draw
             shot = out_dir / f"{name}.png"
             page.screenshot(path=str(shot))
