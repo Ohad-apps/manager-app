@@ -32,8 +32,8 @@
    "note": "מעבר 2: JS בלבד מול HTML נעול"
   },
   "tester": {
-   "state": "working",
-   "note": "בדיקה 1 מכנית, אז ויזואלית"
+   "state": "failed",
+   "note": "duplicate element ids in HTML: ['colCompleted', 'colDate', 'colPercent', 'colTot"
   },
   "critic": {
    "state": "idle",
