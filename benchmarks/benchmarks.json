@@ -47,6 +47,24 @@
    "issue": 5,
    "kind": "dashboard",
    "repo": "benchmark-dashboard"
+  },
+  {
+   "id": "hebrew-complex",
+   "kind": "dashboard",
+   "difficulty": "hard",
+   "repo": "benchmark-hebrew-complex",
+   "issue": null,
+   "acceptance": [
+    "plan web dashboard+hebrew-rtl",
+    "mechanical QA passes",
+    "interaction passes no runtime errors",
+    "visual judge runs score>=6",
+    "publish succeeds"
+   ],
+   "create_issue": {
+    "title": "[manager] בנה מערכת ניהול משמרות בעברית RTL",
+    "body": "Type: website\nDestination: NEW repo Ohad-apps/benchmark-hebrew-complex (create exactly this name; if taken, stop visibly)\n<!-- manager-destination\n{\"mode\":\"new\",\"repo\":\"benchmark-hebrew-complex\"}\n-->\n\n## Request\nבנה מערכת ניהול משמרות בעברית RTL: טבלת עובדים, הוספה/מחיקה, סינון לפי תפקיד, גרף שעות שבועי, ייצוא CSV, שמירה בדפדפן, מובייל קודם.\n"
+   }
   }
  ],
  "note": "Fixed internal benchmark set (SWE-bench style, RESEARCH.md). Run after platform changes; record pass/fail stage, model requests, judge-skip. A benchmark passes only if the build publishes with the visual judge actually run (skipped judge = not a pass). Sequential dispatch only: one build at a time, under the shared 40 requests/minute limit.",
