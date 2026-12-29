@@ -79,3 +79,56 @@ assert build.qa_gate(added, spec, locked) == [], build.qa_gate(added, spec, lock
 dupe = wired.replace("</body>", '<div id="pauseBtn"></div></body>')
 assert any("duplicate" in p for p in build.qa_gate(dupe, spec, locked))
 print("locked-id tests OK")
+
+# Function gate (evolution-lab run 52485139532: ids locked, builder then
+# invented function names inspectorClose / randomDNA, repair added new ones)
+def with_js(js, extra=""):
+    return good.replace("let x=1;", js).replace(
+        "</body>", extra + "</body>")
+
+# Defined functions pass: declaration, const arrow, assignment, class
+ok_js = with_js(
+    "function startTimer(){ return 1; }"
+    "const tick = () => startTimer();"
+    "let helper = function(){ return tick(); };"
+    "class Sim { step(){ return helper(); } }"
+    "const sim = new Sim(); sim.step(); startTimer();")
+assert build.qa_gate(ok_js, spec) == [], build.qa_gate(ok_js, spec)
+assert build.undefined_function_calls(ok_js) == []
+# Undefined call fails with the exact name
+bad_js = with_js("function startTimer(){} startTimer(); randomDNA();")
+probs = build.qa_gate(bad_js, spec)
+assert any("undefined functions" in p and "randomDNA" in p
+           for p in probs), probs
+assert build.undefined_function_calls(bad_js) == ["randomDNA"]
+# Undefined inline handler fails too (inspectorClose lived in onclick)
+bad_handler = with_js("let y=2;",
+                      '<button onclick="inspectorClose()">x</button>')
+assert build.undefined_function_calls(bad_handler) == ["inspectorClose"]
+probs = build.qa_gate(bad_handler, spec)
+assert any("inspectorClose" in p for p in probs), probs
+# Defining it fixes the handler
+fixed_handler = with_js("function inspectorClose(){}",
+                        '<button onclick="inspectorClose()">x</button>')
+assert build.undefined_function_calls(fixed_handler) == []
+# Builtins and method calls pass
+builtin_js = with_js(
+    "const n = parseInt('3', 10); setTimeout(() => alert(n), 10);"
+    "document.getElementById('x'); Math.max(1, 2);"
+    "const arr = [1,2]; arr.forEach(v => console.log(v));"
+    "requestAnimationFrame(() => {}); fetch('/x').then(r => r.json());")
+assert build.undefined_function_calls(builtin_js) == [], \
+    build.undefined_function_calls(builtin_js)
+# Declared variables / parameters called as callbacks pass
+cb_js = with_js(
+    "function run(cb){ cb(); } const myCb = () => 1; run(myCb);"
+    "function withParam(handler){ handler(); }")
+assert build.undefined_function_calls(cb_js) == [], \
+    build.undefined_function_calls(cb_js)
+# Strings/comments mentioning calls are not calls
+noise_js = with_js(
+    "const s = 'randomDNA()'; // inspectorClose()\n"
+    "const t = `value ${parseInt('2')}`;")
+assert build.undefined_function_calls(noise_js) == [], \
+    build.undefined_function_calls(noise_js)
+print("function-gate tests OK")
