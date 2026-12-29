@@ -234,3 +234,23 @@ class TokenBucket:
                     "tokens_available": round(self._tokens, 2),
                     "admitted": self.admitted,
                     "total_wait_s": round(self.total_wait_s, 1)}
+
+
+def merge_errors(local, remote):
+    """Merge two registry/errors.json payloads (concurrent appends).
+
+    Remote entries win by id; local entries whose error text is not
+    in remote are appended with fresh sequential ids. Used when a
+    platform push lands mid-build and the bot's registry commit
+    conflicts on rebase (city run 52521467074, 2026-12-29: status
+    went stale and lied because push failure was only printed).
+    """
+    merged = list(remote.get("errors", []))
+    known = {e.get("error") for e in merged}
+    for entry in local.get("errors", []):
+        if entry.get("error") not in known:
+            entry = dict(entry)
+            entry["id"] = f"E-{len(merged) + 1:03d}"
+            merged.append(entry)
+            known.add(entry.get("error"))
+    return {"errors": merged}

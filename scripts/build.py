@@ -56,19 +56,41 @@ def git(*args):
 
 
 def commit(paths, message):
-    """Bot commit with loop guard + fetch/rebase retry (concurrent pushes)."""
-    git("add", *paths)
-    if git("diff", "--cached", "--quiet").returncode == 0:
-        return
-    git("-c", "user.name=github-actions[bot]",
-        "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
-        "commit", "-m", message + " [skip ci]")
-    for attempt in range(3):
+    """Bot commit with loop guard + fetch/rebase retry (concurrent
+    pushes). If rebase conflicts (a platform push landed mid-build,
+    city run 52521467074), do NOT just print and leave status stale:
+    abort, reset to origin/main, re-apply this run's files (registry
+    entries merged, status/plans overwritten as newest), retry."""
+    for attempt in range(4):
+        git("add", *paths)
+        if git("diff", "--cached", "--quiet").returncode != 0:
+            git("-c", "user.name=github-actions[bot]",
+                "-c", "user.email=41898282+github-actions[bot]@users.noreply.github.com",
+                "commit", "-m", message + " [skip ci]")
         if git("push").returncode == 0:
             return
+        saved = {}
+        for path in paths:
+            f = ROOT / path
+            if f.exists():
+                saved[path] = f.read_text()
         git("fetch", "origin", "main")
-        git("rebase", "origin/main")
-    print("push failed after rebase retries")
+        if git("rebase", "origin/main").returncode == 0:
+            continue
+        print("commit rebase conflict; merging onto origin/main")
+        git("rebase", "--abort")
+        git("reset", "--hard", "origin/main")
+        for path, content in saved.items():
+            f = ROOT / path
+            f.parent.mkdir(parents=True, exist_ok=True)
+            if path.endswith("registry/errors.json") and f.exists():
+                merged = orch.merge_errors(json.loads(content),
+                                           json.loads(f.read_text()))
+                f.write_text(json.dumps(merged, ensure_ascii=False,
+                                        indent=1))
+            else:
+                f.write_text(content)
+    print("push failed after rebase/merge retries (status may be stale)")
 
 
 def set_status(task, states):

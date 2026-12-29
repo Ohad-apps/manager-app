@@ -1,5 +1,19 @@
 {
  "version": 1,
  "note": "Append-only benchmark registry. Each entry: benchmark id, issue, run id, result, failing stage, model requests, judge status, date. Written by scripts/benchmark.py (or recorded from an observed run, marked source).",
- "results": []
+ "results": [
+  {
+   "benchmark": "city",
+   "issue": 3,
+   "run_id": 52521467074,
+   "result": "fail",
+   "stage": "build/verify",
+   "requests": null,
+   "judge": "not-reached",
+   "plan_type": null,
+   "note": "two-pass builder rerun (pre-orchestrator code); QA gate failed after repairs: canvas #populationChart and #economyChart blank/near-empty; status/registry commits lost to mid-build platform push conflict (E-042), so request count unknown",
+   "source": "observed-run",
+   "date": "2026-12-29T12:55:27Z"
+  }
+ ]
 }

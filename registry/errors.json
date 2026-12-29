@@ -450,6 +450,17 @@
    "check": "scripts/test_orchestrator.py dry tests in build job: plan schema, stub, bucket fake-clock max 40/60s, benchmark defs",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-042",
+   "project": "manager-app/stress_testcity",
+   "category": "concurrent-push",
+   "error": "City run 52521467074 status.json froze at 12:34 UTC researcher/designer working; build actually failed QA at 12:49 (blank chart canvases) but bot status/registry commits never landed after mid-build platform pushes conflicted on rebase",
+   "cause": "commit() printed push failure after rebase retries and continued; registry/errors.json appended on both sides",
+   "fix": "commit() merge-retry: abort conflicted rebase, reset to origin/main, merge registry entries, re-apply status/plans, push again",
+   "check": "merge_errors dry test in test_orchestrator.py; status updated timestamp must advance during builds",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }

@@ -145,3 +145,12 @@ issues:opened starts the build. A runner that creates the benchmark
 issue and then workflow_dispatches the same issue races two builds.
 Fix: benchmark.py adopts the run triggered by issue creation and
 only dispatches pre-existing issues.
+
+## Platform push mid-build can stale the status (concurrent registry)
+City run 52521467074 (2026-12-29): platform commits landed during the
+build, the bot's registry/status commits conflicted on rebase, push
+failure was only printed, and status.json froze at researcher/designer
+working while the build actually failed at QA. Fix: commit() aborts a
+conflicted rebase, resets to origin/main, merges registry entries
+(orchestrator.merge_errors), re-applies status/plans, retries. Still:
+avoid pushing platform changes during an active build when possible.

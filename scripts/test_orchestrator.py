@@ -119,4 +119,15 @@ assert all(len(b["acceptance"]) >= 5 for b in defs)
 bad = [{"id": "x", "repo": "r", "kind": "k", "acceptance": ["a"]}]
 assert bench.validate_defs(bad)
 print("benchmark definition tests OK")
+# Registry merge on concurrent append (mid-build platform push)
+remote = {"errors": [{"id": "E-001", "error": "a"},
+                     {"id": "E-002", "error": "platform"}]}
+local = {"errors": [{"id": "E-001", "error": "a"},
+                    {"id": "E-002", "error": "build failure"}]}
+merged = orch.merge_errors(local, remote)
+assert [e["error"] for e in merged["errors"]] == \
+    ["a", "platform", "build failure"]
+assert merged["errors"][2]["id"] == "E-003"
+assert orch.merge_errors(remote, remote) == remote
+print("registry merge tests OK")
 print("orchestrator tests OK")
