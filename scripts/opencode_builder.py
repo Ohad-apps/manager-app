@@ -36,6 +36,11 @@ REPAIR_STEPS = 16
 DEFAULT_TIMEOUT_S = 30 * 60
 SILENCE_S = 600  # OpenCode emits events per step, not per token;
 # a long Nemotron generation is silent between step events
+# Owner 2026-12-29: builder thinks too (layout planning before code).
+# Bounded per step so thinking cannot eat the whole output budget;
+# reasoning events count as alive for the silence watchdog.
+REASONING_BUDGET = 4096
+OUTPUT_LIMIT = 16384
 
 
 def make_config(model, steps=DEFAULT_STEPS):
@@ -62,7 +67,21 @@ def make_config(model, steps=DEFAULT_STEPS):
                     "baseURL": NVIDIA_BASE_URL,
                     "apiKey": "{env:NVIDIA_API_KEY}",
                 },
-                "models": {model: {"name": model, "tool_call": True}},
+                "models": {model: {
+                    "name": model,
+                    "tool_call": True,
+                    "reasoning": True,
+                    "interleaved": {"field": "reasoning_content"},
+                    "limit": {"context": 131072,
+                              "output": OUTPUT_LIMIT},
+                    "options": {
+                        "chat_template_kwargs": {
+                            "enable_thinking": True,
+                            "reasoning_budget": REASONING_BUDGET,
+                        },
+                        "reasoning_budget": REASONING_BUDGET,
+                    },
+                }},
             }
         },
         "permission": {
@@ -165,14 +184,16 @@ def run_opencode(prompt, workspace, model, api_key,
         cmd += ["--session", session_id]
     cmd.append(prompt)
     log(f"opencode builder: steps<={steps} timeout={timeout_s}s "
-        f"silence={silence_s}s model={model} "
+        f"silence={silence_s}s thinking=on "
+        f"reasoning_budget={REASONING_BUDGET}/step model={model} "
         f"env_keys={sorted(env)} (no github token)")
     proc = subprocess.Popen(
         cmd, cwd=str(ws), env=env, stdout=subprocess.PIPE,
         stderr=subprocess.STDOUT, text=True, bufsize=1,
         start_new_session=True)
     stats = {"steps": 0, "tokens": 0, "session_id": session_id,
-             "tool_calls": 0, "errors": []}
+             "tool_calls": 0, "errors": [], "reasoning_chars": 0,
+             "thinking": True, "reasoning_budget": REASONING_BUDGET}
     tail, start, last_out = [], time.time(), time.time()
     try:
         while True:
@@ -249,3 +270,11 @@ def _consume(line, stats, tail, log):
         text = (part.get("text") or "").strip()
         if text:
             log("opencode text:", text[:300])
+    elif kind == "reasoning":
+        # Thinking output = alive (watchdog resets on any line);
+        # stream a bounded preview so long thinking is visible.
+        text = part.get("text") or ""
+        stats["reasoning_chars"] = stats.get("reasoning_chars", 0) \
+            + len(text)
+        if text.strip():
+            log("opencode reasoning:", text.strip()[:200])
