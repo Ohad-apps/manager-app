@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-29 13:08 UTC",
+ "updated": "2026-12-29 13:10 UTC",
  "issue": 5,
  "task": "בנה דשבורד מעקב הרגלים בעברית RTL עם גרף שבועי וסימון יומי",
- "requests": 6,
+ "requests": 8,
  "plan": {
   "project_type": "web",
   "genre_skill": "dashboard",
@@ -12,10 +12,10 @@
   "limit_rpm": 40,
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
-  "tokens_available": 1.15,
-  "admitted": 6,
+  "tokens_available": 2.0,
+  "admitted": 8,
   "total_wait_s": 0.0,
-  "observed_rpm": 2,
+  "observed_rpm": 1,
   "peak_rpm": 4
  },
  "agents": {
@@ -32,8 +32,8 @@
    "note": "503 על תמונת מוקאפ, מעבר 1 בלי תמונה"
   },
   "tester": {
-   "state": "idle",
-   "note": ""
+   "state": "failed",
+   "note": "identity: app does not mention 'benchmark-dashboard' / core feature 'סימון הרגלי"
   },
   "critic": {
    "state": "idle",
