@@ -36,13 +36,13 @@ jobs:
           set +e
           python3 scripts/benchmark.py --run "$BENCHMARK"
           code=$?
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
           git add benchmarks/results.json benchmarks/benchmarks.json
           if ! git diff --cached --quiet; then
-            git -c user.name=github-actions[bot] \
-                -c user.email=41898282+github-actions[bot]@users.noreply.github.com \
-                commit -m "benchmark result: $BENCHMARK [skip ci]"
+            git commit -m "benchmark result: $BENCHMARK [skip ci]"
             for i in 1 2 3; do
-              git push && break
+              git push origin HEAD:main && break
               git fetch origin main && git rebase origin/main
             done
           fi

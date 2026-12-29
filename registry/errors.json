@@ -494,6 +494,17 @@
    "check": "publish.py critic_skipped gate; benchmarks/results.json entry",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-046",
+   "project": "manager-app/benchmark-dashboard",
+   "category": "benchmark-record",
+   "error": "benchmark result commit lost: workflow rebase had no git identity and push assumed branch (detached HEAD), rerun 52528534853 entry never landed in results.json",
+   "cause": "commit used -c identity but rebase/push did not; actions/checkout is detached HEAD",
+   "fix": "workflow sets bot git config and pushes HEAD:main; entry recorded from runner log",
+   "check": "benchmark workflow run must end with results.json commit on main",
+   "count": 1,
+   "date": "2026-12-29"
   }
  ]
 }

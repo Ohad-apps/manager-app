@@ -162,3 +162,11 @@ issue creation does not trigger workflows, so the runner waited for a
 run that never came and failed visibly. Fix: runner reuses only
 ohadiyy-authored issues and, in Actions, refuses to create one —
 owner creates it once (#5), runner dispatches it on reruns.
+
+## Benchmark result commit needs git identity + HEAD:main
+Benchmark rerun 52528498117 classified the dashboard correctly (fail,
+publish stage, judge skipped) but its results commit never landed:
+rebase ran without a git identity and push assumed a branch checkout
+(detached HEAD). Fix: workflow sets bot identity, pushes HEAD:main.
+Publish failure comment now also carries plan/judge/requests/rate so
+the benchmark classifier can read the count.

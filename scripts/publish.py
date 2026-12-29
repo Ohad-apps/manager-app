@@ -324,7 +324,21 @@ if __name__ == "__main__":
         except Exception:
             project = "manager-app"
         record_failure(project, str(e)[:200])
-        comment(f"הפרסום נכשל בצורה גלויה: `{e}`\n"
+        meta_note = ""
+        try:
+            meta = json.loads(
+                (ROOT / "build-output" / "meta.json").read_text())
+            plan = meta.get("plan") or {}
+            rate = meta.get("rate") or {}
+            meta_note = (f"\nסוג פרויקט בתוכנית: "
+                         f"{plan.get('project_type', '?')}, שופט ויזואלי: "
+                         f"{meta.get('judge_status', '?')}, בקשות מודל: "
+                         f"{meta.get('requests', '?')} (שיא קצב "
+                         f"{rate.get('peak_rpm', '?')}/דקה מתוך "
+                         f"{rate.get('limit_rpm', 40)}).")
+        except Exception:
+            pass
+        comment(f"הפרסום נכשל בצורה גלויה: `{e}`{meta_note}\n"
                 "השגיאה נרשמה במרשם. אין שינוי שם שקט ואין fallback.")
         print("FAILED:", e)
         sys.exit(1)
