@@ -11,7 +11,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import opencode_builder as ocb
 
-MODEL = "nvidia/nemotron-3.5-super-vl-120b-a12b"
+MODEL = "nvidia/nemotron-3-ultra-550b-a55b"  # primary (owner 2026-12-30)
 
 # Config: NVIDIA OpenAI-compatible, edit allowlist, bash locked down.
 cfg = ocb.make_config(MODEL, steps=12)
@@ -39,8 +39,8 @@ assert mcfg["interleaved"] == {"field": "reasoning_content"}
 opts = mcfg["options"]
 assert opts["chat_template_kwargs"]["enable_thinking"] is True
 assert opts["chat_template_kwargs"]["reasoning_budget"] == \
-    ocb.REASONING_BUDGET == 4096
-assert opts["reasoning_budget"] == 4096
+    ocb.REASONING_BUDGET == 8192
+assert opts["reasoning_budget"] == 8192
 assert mcfg["limit"]["output"] >= ocb.REASONING_BUDGET + 8192
 
 # Env scrub: even with GitHub tokens in the parent env, none pass.
@@ -106,7 +106,7 @@ with tempfile.TemporaryDirectory() as td:
     assert stats["steps"] == 1 and stats["tokens"] == 123, stats
     assert stats["session_id"] == "ses_1" and stats["tool_calls"] == 1
     assert stats["thinking"] is True
-    assert stats["reasoning_budget"] == 4096
+    assert stats["reasoning_budget"] == 8192
     assert stats["reasoning_chars"] == len("plan layout first")
     problems, files = ocb.validate_workspace(ws2)
     assert problems == [], problems
