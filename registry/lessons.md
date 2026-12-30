@@ -185,3 +185,9 @@ Bus game shipped overlapping/empty panels: text packet + no builder
 thinking = layout improvised during code writing. Builder now thinks
 with reasoning_budget 4096/step (output 16384); reasoning events count
 as alive for the 600s silence watchdog. Unproven live until next build.
+
+## Ultra primary, Super visible fallback (owner, 2026-12-30)
+All text agents run Nemotron 3 Ultra high thinking; a model failure
+switches that run visibly (sticky) to Nemotron 3.5 Super, recorded in
+log/registry/status/meta. QA failure is not a model failure. Vision
+stays on Super VL. Dry-tested; live proof awaits the next build.
