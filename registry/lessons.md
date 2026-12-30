@@ -191,3 +191,10 @@ All text agents run Nemotron 3 Ultra high thinking; a model failure
 switches that run visibly (sticky) to Nemotron 3.5 Super, recorded in
 log/registry/status/meta. QA failure is not a model failure. Vision
 stays on Super VL. Dry-tested; live proof awaits the next build.
+
+## Planning chat is BYOK-local, approval-gated (owner, 2026-12-30)
+Static Pages cannot hold secrets: chat keys live only in the owner's
+browser localStorage, minimal GitHub token (manager-app only, Issues +
+Actions write). Planning mode builds nothing; draft + separate approval
+opens the issue as ohadiyy, keeping the author gate. Live answers come
+from status.json/run data only. Rerun is labelled rerun, not resume.
