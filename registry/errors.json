@@ -637,6 +637,17 @@
    "check": "test_opencode_builder config + reasoning event assertions",
    "count": 1,
    "date": "2026-12-29"
+  },
+  {
+   "id": "E-059",
+   "project": "manager-app",
+   "category": "model",
+   "error": "Text agents ran Nemotron 3.5 Super with builder reasoning_budget 4096; owner ordered Nemotron 3 Ultra high thinking for planner/researcher/designer/builder (2026-12-30)",
+   "cause": "owner decision; Ultra id probed live in NVIDIA /models and answered with thinking+reasoning_budget 2026-12-30",
+   "fix": "primary nvidia/nemotron-3-ultra-550b-a55b, HIGH thinking reasoning_budget=8192 all text agents; visible sticky fallback to nvidia/nemotron-3.5-super-vl-120b-a12b on model failure (log/registry/status/meta); vision judge+intake stay Super VL",
+   "check": "test_pipeline ultra/fallback wrapper test; test_opencode_builder config 8192; live proof awaits next build",
+   "count": 1,
+   "date": "2026-12-30"
   }
  ]
 }
