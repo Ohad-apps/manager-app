@@ -39,8 +39,8 @@ SILENCE_S = 600  # OpenCode emits events per step, not per token;
 # Owner 2026-12-29: builder thinks too (layout planning before code).
 # Bounded per step so thinking cannot eat the whole output budget;
 # reasoning events count as alive for the silence watchdog.
-REASONING_BUDGET = 4096
-OUTPUT_LIMIT = 16384
+REASONING_BUDGET = 8192  # HIGH thinking (owner 2026-12-30)
+OUTPUT_LIMIT = 24576
 
 
 def make_config(model, steps=DEFAULT_STEPS):
@@ -217,21 +217,26 @@ def run_opencode(prompt, workspace, model, api_key,
                 raise TimeoutError(
                     f"opencode exceeded time budget {timeout_s}s, "
                     f"steps={stats['steps']}")
-    except BaseException:
+    except BaseException as e:
         try:
             os.killpg(proc.pid, signal.SIGKILL)
         except Exception:
             pass
+        e.stats = stats  # caller counts steps + may visibly fall back
         raise
     stats["seconds"] = round(time.time() - start, 1)
     stats["returncode"] = proc.returncode
     if proc.returncode != 0:
-        raise RuntimeError(
+        err = RuntimeError(
             f"opencode exited {proc.returncode}: "
             + " | ".join(tail[-6:])[:600])
+        err.stats = stats
+        raise err
     if stats["errors"]:
-        raise RuntimeError("opencode error event: "
+        err = RuntimeError("opencode error event: "
                            + "; ".join(stats["errors"])[:400])
+        err.stats = stats
+        raise err
     return stats
 
 
