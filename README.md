@@ -271,3 +271,31 @@ the switch is printed, registered (E-059 pattern), and recorded in
 status/meta. QA failures are NOT model failures and do not trigger
 the switch. Visual judge and attachment vision intake remain on
 3.5 Super VL (judge 503 policy unchanged).
+
+## Planning chat 2026-12-30 (owner decision)
+
+The manager office opens with a chat agent in **planning mode** (default):
+Ohad talks, the agent asks short clarifying questions and helps plan
+product/design/acceptance tests/destination (new repo name or existing
+repo root, never a folder; `android-apk` only if explicitly chosen).
+Nothing builds in planning mode. **"נסח issue"** drafts a full issue in
+the exact pipeline format (`[manager]` title, `Type:` line,
+machine-readable destination block), shown editable; only a separate
+explicit approval opens the issue as `ohadiyy` and starts a build.
+Live panel polls the issue's Actions run + `status.json` every 20s;
+"מה קורה עכשיו" answers from that real data only. Stop = cancel the
+workflow run; "continue" = GitHub rerun from the start (labelled as
+such, not a resume) or a follow-up issue carrying context.
+
+Security: the site is static, so **no key exists in code or repo**.
+Both keys are BYOK in Ohad's browser `localStorage` only, sent only to
+NVIDIA / api.github.com, never logged or put in an issue, deletable in
+one click. Chat model: Nemotron 3 Ultra, high thinking, visible
+fallback to Nemotron 3.5 Super; chat self-limits to 20 requests/minute
+(under NVIDIA's 40). The GitHub token Ohad creates is fine-grained,
+resource owner `Ohad-apps`, **manager-app only**, Issues read-write +
+Actions read-write, short expiry. Without it, planning/drafting still
+work and the issue opens prefilled for manual submit. Pure logic lives
+in `manager/chat-core.js`, dry-tested by `scripts/test_manager_chat.js`
+(no network, no real issue). Not yet proven live: browser CORS to
+NVIDIA and a real chat-opened issue (first real use will prove both).
