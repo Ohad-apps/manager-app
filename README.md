@@ -34,8 +34,15 @@ indexes everything.
    Ohad asked on the issue, never silently built as web), `unknown`
    asks Ohad. The plan summary is commented on the issue at start.
 4. **Build job** calls NVIDIA (`NVIDIA_API_KEY` org secret; default model
-   `nvidia/nemotron-3.5-super-vl-120b-a12b`, probed alive 2026-12-28; GLM was
-   silent in the same probe). One lead writer; helpers around it. Bounded
+   `nvidia/nemotron-3-ultra-550b-a55b` for ALL text agents
+   (planner/researcher/designer/builder, owner 2026-12-30, probed live
+   with thinking + reasoning_budget that day), HIGH thinking
+   (`enable_thinking=true`, `reasoning_budget=8192`, capped at half a
+   small call's output budget). On model failure an agent switches
+   VISIBLY to `nvidia/nemotron-3.5-super-vl-120b-a12b` — log, registry,
+   status.json and meta.json record it, sticky for the rest of the run,
+   never silent. Vision (judge + attachment intake) stays on 3.5 Super
+   VL; Ultra is text-only here. One lead writer; helpers around it. Bounded
    repair rounds (max 2). Per-agent status is republished to `status.json`
    at every step, truthfully: only the working agent shows working.
 5. **Publish job** creates exactly the named new repo, or pushes into the
@@ -44,7 +51,8 @@ indexes everything.
    enables Pages if needed, updates the gallery index, and comments links.
 
 Failures are visible: status, error registry entry, and an issue comment.
-No silent fallback to another model, and no silent repo rename. A skipped check is
+The only model fallback is the visible Ultra -> 3.5 Super switch
+above; no silent fallback, and no silent repo rename. A skipped check is
 reported as skipped, never as passed.
 
 ## Pipeline patterns (proven in Appcreator / AI City / chat3d)
@@ -242,10 +250,24 @@ Budgets: agent steps cap (28 initial / 16 repair), 600s silence watchdog,
 30min per-attempt wall clock. Builder thinking is ON (owner 2026-12-29,
 after the bus game shipped with overlapping panels): model options send
 `chat_template_kwargs.enable_thinking=true` with a bounded
-`reasoning_budget` of 4096 tokens per step (output limit 16384, so
+`reasoning_budget` of 8192 tokens per step, HIGH thinking
+(owner 2026-12-30; output limit 24576, so
 thinking cannot eat the whole step), `reasoning_content` interleaved;
 reasoning events are logged (bounded preview) and count as alive for the
 silence watchdog. Researcher/designer packets, mockup, skills
 and lessons are seeded read-only under `context/`. Mechanical gates,
 interaction screenshots, visual judge and the separate publish job are
 unchanged; a skipped judge publishes marked unjudged (owner policy).
+
+## Model switch 2026-12-30 (owner decision)
+All text agents (planner, researcher, designer, OpenCode/APK builder)
+run `nvidia/nemotron-3-ultra-550b-a55b` with HIGH thinking
+(reasoning_budget 8192; planner/researcher output budget 20000,
+designer 24000, builder output limit 24576/step). If Ultra fails
+(HTTP/silence/empty after the existing bounded retries, or an OpenCode
+run error), that agent switches visibly to
+`nvidia/nemotron-3.5-super-vl-120b-a12b` for the rest of the run;
+the switch is printed, registered (E-059 pattern), and recorded in
+status/meta. QA failures are NOT model failures and do not trigger
+the switch. Visual judge and attachment vision intake remain on
+3.5 Super VL (judge 503 policy unchanged).
