@@ -396,3 +396,43 @@ assert "app/build.gradle" in pf and ".github/workflows/build-apk.yml" in pf
 import github_app
 assert github_app.resolve_publish_token("pat-x")[1] == "PAT fallback"
 print("multifile/apk/judge/github-app tests OK")
+
+# Model switch (owner 2026-12-30): Ultra primary high thinking,
+# visible sticky fallback to 3.5 Super on failure; vision stays Super.
+assert build.PRIMARY_MODEL == "nvidia/nemotron-3-ultra-550b-a55b"
+assert build.MODEL == build.PRIMARY_MODEL
+assert build.FALLBACK_MODEL == "nvidia/nemotron-3.5-super-vl-120b-a12b"
+assert build.VISION_MODEL == build.FALLBACK_MODEL
+assert build.HIGH_REASONING_BUDGET == 8192
+import importlib; importlib.reload(build)  # earlier mocks replaced call_model
+_real_once, _real_record = build._call_model_once, build.record_error
+try:
+    seen = []
+    def flaky_once(system, user, max_tokens=800, images=None,
+                   max_http_retries=6, thinking=True, label="", model=None):
+        seen.append((model, thinking, label))
+        if model == build.PRIMARY_MODEL:
+            raise RuntimeError("NVIDIA HTTP 502: upstream")
+        return "fallback-ok"
+    build._call_model_once = flaky_once
+    build.record_error = lambda *a: seen.append(("recorded", a[1]))
+    build.MODEL_FALLBACK.update({"active": False, "events": []})
+    assert build.call_model("s", "u", 20000, thinking=True,
+                            label="planner") == "fallback-ok"
+    assert build.MODEL_FALLBACK["active"] is True
+    assert build.MODEL_FALLBACK["events"][0]["label"] == "planner"
+    # Sticky: next text call goes straight to Super, no Ultra retry.
+    assert build.call_model("s", "u", label="researcher") == "fallback-ok"
+    assert [x[0] for x in seen if x[0] != "recorded"] == [
+        build.PRIMARY_MODEL, build.FALLBACK_MODEL, build.FALLBACK_MODEL]
+    assert all(x[1] is True for x in seen if x[0] != "recorded")
+    # Explicit vision model never reroutes through text fallback.
+    seen.clear()
+    assert build.call_model("s", "u", images=["data:x"], thinking=False,
+                            label="visual-judge",
+                            model=build.JUDGE_MODELS[0]) == "fallback-ok"
+    assert seen == [(build.JUDGE_MODELS[0], False, "visual-judge")]
+finally:
+    build._call_model_once, build.record_error = _real_once, _real_record
+    build.MODEL_FALLBACK.update({"active": False, "events": []})
+print("ultra primary + visible super fallback tests OK")
