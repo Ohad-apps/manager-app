@@ -30,7 +30,19 @@ import apk as apkmod
 import opencode_builder as ocb
 
 ROOT = Path(__file__).resolve().parent.parent
-MODEL = os.environ.get("MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
+# Owner 2026-12-30: ALL text agents (planner/researcher/designer/builder)
+# run Nemotron 3 Ultra with HIGH thinking; on model failure they switch
+# VISIBLY to Nemotron 3.5 Super (log + registry + status/meta), sticky
+# for the rest of the run. Exact IDs probed live 2026-12-30: Ultra
+# answered with thinking + reasoning_budget. Vision (judge + attachment
+# intake) stays on 3.5 Super VL - Ultra is text-only here.
+PRIMARY_MODEL = "nvidia/nemotron-3-ultra-550b-a55b"
+FALLBACK_MODEL = os.environ.get(
+    "FALLBACK_MODEL", "nvidia/nemotron-3.5-super-vl-120b-a12b")
+MODEL = os.environ.get("MODEL", PRIMARY_MODEL)
+VISION_MODEL = FALLBACK_MODEL
+HIGH_REASONING_BUDGET = 8192
+MODEL_FALLBACK = {"active": False, "events": []}
 # Vision judge models (owner 2026-12-29: judge can be Nemotron 3.5 Super).
 # Exact IDs probed against NVIDIA /models: the only 3.5 Super is the VL
 # below; fallback is Nano Omni (multimodal). Fallback is VISIBLE in log,
@@ -106,6 +118,9 @@ def commit(paths, message):
 def set_status(task, states):
     data = {"updated": now(), "issue": int(ISSUE) if ISSUE.isdigit() else None,
             "task": task, "requests": REQUESTS["count"],
+            "model": {"primary": MODEL, "fallback": FALLBACK_MODEL,
+                      "fallback_active": MODEL_FALLBACK["active"],
+                      "fallback_events": MODEL_FALLBACK["events"][-5:]},
             "plan": ({"project_type": PLAN["plan"]["project_type"],
                       "genre_skill": PLAN["plan"].get("genre_skill"),
                       "estimated_requests":
@@ -177,12 +192,12 @@ def _pace(label=""):
           flush=True)
 
 
-def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, thinking=False, label="", model=None):
-    """Streaming call. Thinking OFF by default (reasoning ate tiny budgets
-    and returned empty content, run 52367831876). Owner 2026-12-29:
-    researcher + designer get HIGH thinking with a large budget; builder
-    and judge stay thinking-off. Thinking call that returns empty falls
-    back ONCE to thinking-off, visibly recorded. No other-model fallback."""
+def _call_model_once(system, user, max_tokens=800, images=None, max_http_retries=6, thinking=True, label="", model=None):
+    """Streaming call, HIGH thinking by default (owner 2026-12-30).
+    Reasoning budget capped at half the output budget so thinking cannot
+    eat a small call whole (run 52367831876). Thinking call that returns
+    empty falls back ONCE to thinking-off on the SAME model, visibly
+    recorded; model failure itself is handled by call_model wrapper."""
     if not API_KEY:
         raise RuntimeError("NVIDIA_API_KEY secret is missing")
     content = ([{"type": "text", "text": user}] +
@@ -192,9 +207,13 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, th
     last_err = None
     empty_tries = 0
     for attempt in range(max_http_retries):
+        kwargs = {"enable_thinking": bool(thinking)}
+        if thinking:
+            kwargs["reasoning_budget"] = min(
+                HIGH_REASONING_BUDGET, max(1024, budget // 2))
         payload = {"model": model or MODEL, "temperature": 0.4, "max_tokens": budget,
                    "stream": True,
-                   "chat_template_kwargs": {"enable_thinking": bool(thinking)},
+                   "chat_template_kwargs": kwargs,
                    "messages": [{"role": "system", "content": system},
                                 {"role": "user", "content": content}]}
         _pace(label)
@@ -241,7 +260,7 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, th
                         out.append(c)
             print()
             text = "".join(out)
-            print(f"model call {label or '-'} thinking={bool(thinking)} "
+            print(f"model call {label or '-'} model={model or MODEL} thinking={bool(thinking)} "
                   f"reasoning_chars={len(''.join(reasoning))} "
                   f"content_chars={len(text)} "
                   f"elapsed={time.time() - _t0:.1f}s", flush=True)
@@ -300,6 +319,49 @@ def call_model(system, user, max_tokens=800, images=None, max_http_retries=6, th
     raise last_err
 
 
+def call_model(system, user, max_tokens=800, images=None, max_http_retries=6,
+               thinking=True, label="", model=None):
+    """Text agents: Ultra primary, VISIBLE sticky fallback to 3.5 Super
+    on model failure (owner 2026-12-30). Explicit-model calls (vision
+    judge) and image calls never reroute here - judge has its own
+    visible ladder, attachment intake pins VISION_MODEL."""
+    if model is not None or images:
+        return _call_model_once(system, user, max_tokens, images=images,
+                                max_http_retries=max_http_retries,
+                                thinking=thinking, label=label, model=model)
+    if MODEL_FALLBACK["active"] and MODEL != FALLBACK_MODEL:
+        return _call_model_once(system, user, max_tokens,
+                                max_http_retries=max_http_retries,
+                                thinking=thinking, label=label,
+                                model=FALLBACK_MODEL)
+    try:
+        return _call_model_once(system, user, max_tokens,
+                                max_http_retries=max_http_retries,
+                                thinking=thinking, label=label, model=MODEL)
+    except Exception as e:
+        if MODEL == FALLBACK_MODEL:
+            raise
+        MODEL_FALLBACK["active"] = True
+        event = {"label": label or "-", "from": MODEL,
+                 "to": FALLBACK_MODEL, "error": str(e)[:300],
+                 "at": now()}
+        MODEL_FALLBACK["events"].append(event)
+        print(f"MODEL FALLBACK ({label or '-'}): {MODEL} failed: {e}; "
+              f"switching VISIBLY to {FALLBACK_MODEL} for this and all "
+              "remaining text-agent calls this run", flush=True)
+        record_error("manager-app", "model-fallback",
+                     f"{label or 'text agent'}: {MODEL} failed, switched "
+                     f"to {FALLBACK_MODEL}",
+                     str(e)[:200],
+                     "visible sticky fallback to Nemotron 3.5 Super, "
+                     "recorded in log/status/meta/registry",
+                     "test_pipeline fallback wrapper test")
+        return _call_model_once(system, user, max_tokens,
+                                max_http_retries=max_http_retries,
+                                thinking=thinking, label=label,
+                                model=FALLBACK_MODEL)
+
+
 def parse_json_gate(text, required, gate):
     """Canonical task object handoff gate: strict JSON + required fields."""
     m = re.search(r"\{.*\}", text or "", re.S)
@@ -312,7 +374,7 @@ def parse_json_gate(text, required, gate):
     return obj
 
 
-def json_stage(system, user, required, gate, max_tokens=900, thinking=False, label=""):
+def json_stage(system, user, required, gate, max_tokens=900, thinking=True, label=""):
     text = call_model(system, user, max_tokens, thinking=thinking, label=label)
     try:
         return parse_json_gate(text, required, gate)
@@ -320,7 +382,8 @@ def json_stage(system, user, required, gate, max_tokens=900, thinking=False, lab
         print(f"{gate} gate failed ({e}); one bounded JSON repair call")
         text = call_model("Fix this into valid JSON only, no prose. "
                           f"Required fields: {required}",
-                          text[:4000], max_tokens)
+                          text[:4000], max_tokens, thinking=thinking,
+                          label=(label + "-json-repair") if label else "json-repair")
         return parse_json_gate(text, required, gate)
 
 
@@ -1302,7 +1365,7 @@ def visual_judge(spec, design, shot_paths, console_errors, mockup_path=None):
                 "at real screenshots and judge the rendered result, "
                 "not code. You advise and gate on looks/spec match.",
                 variant_prompt, 700, images=images, max_http_retries=1,
-                label="visual-judge", model=judge_model)
+                label="visual-judge", model=judge_model, thinking=False)
             judge_model_used = judge_model
             if judge_model != JUDGE_MODELS[0]:
                 print(f"VISUAL JUDGE FALLBACK USED (visible, not silent): "
@@ -1431,8 +1494,10 @@ def main():
     try:
         # Life-probe before spending real quota (visible, counted).
         mark("researcher", "working", "בדיקת חיים למודל")
-        call_model("Reply with OK only.", "ping", 64)
-        print(f"life-probe OK: {MODEL}")
+        call_model("Reply with OK only.", "ping", 2000, thinking=True,
+                   label="life-probe")
+        print(f"life-probe OK: primary={MODEL} "
+              f"fallback_active={MODEL_FALLBACK['active']}")
 
 
         # --- Deterministic orchestrator plan step (RESEARCH.md) ---
@@ -1474,7 +1539,7 @@ def main():
                          "implementation_order", "estimated_requests",
                          "rationale"]
         plan = json_stage(plan_prompt, plan_user, plan_required,
-                          "plan", max_tokens=12000, thinking=True,
+                          "plan", max_tokens=20000, thinking=True,
                           label="planner")
         problems = orch.validate_plan(plan, explicit)
         if problems:
@@ -1487,7 +1552,7 @@ def main():
                 plan_user + "\n\nPrevious invalid plan:\n"
                 + json.dumps(plan, ensure_ascii=False)[:3000],
                 plan_required, "plan-repair",
-                max_tokens=12000, thinking=True, label="planner-repair")
+                max_tokens=20000, thinking=True, label="planner-repair")
             problems = orch.validate_plan(plan, explicit)
         if problems:
             raise RuntimeError(
@@ -1534,7 +1599,7 @@ def main():
                 f"Request: {TITLE}\n\n{BODY[:6000]}"
                 + (f"\n\nEXTRA EMPHASIS: {EXTRA}" if EXTRA else ""),
                 ["name", "goal", "core_feature", "features"], "apk-spec",
-                max_tokens=12000, thinking=True, label="researcher")
+                max_tokens=20000, thinking=True, label="researcher")
             mark("researcher", "done", "מפרט APK מוכן")
             mark("designer", "done", "APK: אין מוקאפ, UI תוכנתי בקוטלין")
             code, problems = "", ["not built yet"]
@@ -1553,7 +1618,8 @@ def main():
                     + "\nAcceptance tests: "
                     + str(spec.get("acceptance_tests", []))
                     + f"\nLessons:\n{lessons()}\n\n" + instr,
-                    9000, max_http_retries=2, label="apk-builder")
+                    20000, max_http_retries=2, thinking=True,
+                    label="apk-builder")
                 code = apkmod.extract_kotlin(text)
                 problems = apkmod.kotlin_problems(code)
                 files = apkmod.project_files(spec.get("name", task), code)
@@ -1587,6 +1653,9 @@ def main():
                  "judge_status": "not applicable (APK compile gate)",
                  "files": sorted(files), "agent_results": results,
                  "requests": REQUESTS["count"], "plan": plan,
+                 "model": {"primary": MODEL, "fallback": FALLBACK_MODEL,
+                           "fallback_active": MODEL_FALLBACK["active"],
+                           "fallback_events": MODEL_FALLBACK["events"]},
                  "rate": {**BUCKET.snapshot(),
                           "peak_rpm": REQUESTS["peak_rpm"]},
                  "spec": json.dumps(spec, ensure_ascii=False, indent=1),
@@ -1613,7 +1682,8 @@ def main():
                     "You are the vision intake of a software factory. You read "
                     "the boss's attachments so the builder does not have to guess.",
                     att.summary_prompt(TITLE, pdf_texts, len(images)),
-                    1200, images=images or None)
+                    1200, images=images or None, model=VISION_MODEL,
+                    thinking=False, label="vision-intake")
             except Exception as e:
                 attach_warnings.append(f"vision summary failed: {e}")
         if attach_warnings:
@@ -1663,7 +1733,7 @@ def main():
                 + (f"\n\nAttachment summary:\n{attach_summary[:4000]}"
                    if attach_summary else ""),
                 ["name", "goal", "core_feature", "features"], "spec",
-                max_tokens=12000, thinking=True, label="researcher")
+                max_tokens=20000, thinking=True, label="researcher")
         def do_design():
             return call_model(
                 "You are the designer. Output ONLY a complete static "
@@ -1704,7 +1774,7 @@ def main():
                 f"{json.dumps(plan, ensure_ascii=False)}\n"
                 f"Request title: {TITLE}\n\n{BODY[:4000]}"
                 + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""),
-                16000, thinking=True, label="designer")
+                24000, thinking=True, label="designer")
         with ThreadPoolExecutor(max_workers=2) as ex:
             f_spec, f_mock = ex.submit(do_research), ex.submit(do_design)
             spec = f_spec.result()
@@ -1824,6 +1894,7 @@ def main():
         app_files = {}
         oc_stats_all = []
         oc_session = None
+        builder_model = FALLBACK_MODEL if MODEL_FALLBACK["active"] else MODEL
         problems = ["not built yet"]
         defect_history = []
         visual_verdict, visual_skipped, visual_repairs = {}, False, 0
@@ -1848,11 +1919,45 @@ def main():
                     "problem with one focused change, keep everything "
                     "else working, re-run node --check app.js and the "
                     "id/function self-check, then stop.")
-            stats = ocb.run_opencode(
-                oc_prompt(instr), oc_ws, MODEL, API_KEY,
-                steps=ocb.DEFAULT_STEPS if attempt == 0
-                else ocb.REPAIR_STEPS,
-                session_id=oc_session)
+            try:
+                stats = ocb.run_opencode(
+                    oc_prompt(instr), oc_ws, builder_model, API_KEY,
+                    steps=ocb.DEFAULT_STEPS if attempt == 0
+                    else ocb.REPAIR_STEPS,
+                    session_id=oc_session)
+            except Exception as e:
+                if builder_model == FALLBACK_MODEL:
+                    raise
+                failed_steps = getattr(e, "stats", {}).get("steps", 0)
+                with _PACE_LOCK:
+                    REQUESTS["count"] += failed_steps
+                MODEL_FALLBACK["active"] = True
+                MODEL_FALLBACK["events"].append(
+                    {"label": "builder", "from": builder_model,
+                     "to": FALLBACK_MODEL, "error": str(e)[:300],
+                     "at": now()})
+                print(f"MODEL FALLBACK (builder): {builder_model} failed: "
+                      f"{e}; switching VISIBLY to {FALLBACK_MODEL} "
+                      "(same workspace, fresh session)", flush=True)
+                record_error("manager-app", "model-fallback",
+                             f"builder: {builder_model} failed, switched "
+                             f"to {FALLBACK_MODEL}",
+                             str(e)[:200],
+                             "visible sticky fallback to Nemotron 3.5 "
+                             "Super, recorded in log/status/meta/registry",
+                             "test_opencode_builder + fallback wrapper test")
+                builder_model = FALLBACK_MODEL
+                oc_session = None
+                stats = ocb.run_opencode(
+                    oc_prompt(instr + "\nNOTE: the previous builder model "
+                              "failed mid-run; continue from the files "
+                              "already in the workspace."),
+                    oc_ws, builder_model, API_KEY,
+                    steps=ocb.DEFAULT_STEPS if attempt == 0
+                    else ocb.REPAIR_STEPS,
+                    session_id=None)
+            stats["model"] = builder_model
+            stats["model_fallback_used"] = MODEL_FALLBACK["active"]
             oc_session = stats.get("session_id") or oc_session
             oc_stats_all.append(stats)
             with _PACE_LOCK:
@@ -1980,6 +2085,9 @@ def main():
              "opencode": oc_stats_all,
              "files": sorted(app_files), "project_type": plan["project_type"], "skills": skill_names,
              "agent_results": results, "requests": REQUESTS["count"],
+             "model": {"primary": MODEL, "fallback": FALLBACK_MODEL,
+                       "fallback_active": MODEL_FALLBACK["active"],
+                       "fallback_events": MODEL_FALLBACK["events"]},
              "plan": plan,
              "judge_status": ("skipped" if visual_skipped else
                               f"ran, score {visual_verdict.get('score')}/10"),
