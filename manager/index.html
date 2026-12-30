@@ -42,11 +42,79 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-top:1px so
 .seg button.on{background:var(--sage);color:#fff;border-color:var(--sage)}
 .hint{font-size:13px;margin-top:6px;min-height:18px;color:#5a655e}
 .hint.ok{color:var(--ok);font-weight:700}.hint.bad{color:var(--bad);font-weight:700}
+
+.chat-log{display:grid;gap:8px;max-height:46dvh;overflow:auto;margin:10px 0}
+.chat-msg{border:1px solid var(--line);border-radius:14px;padding:9px 12px;background:#fff;line-height:1.55;white-space:pre-wrap;word-break:break-word}
+.chat-msg.me{background:#eef3ec}.chat-msg b{color:var(--sage)}
+.chat-row{display:flex;gap:8px}.chat-row textarea{min-height:52px;flex:1;min-width:0}
+.chat-row button{width:auto;margin:0;padding:0 20px}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.btnrow button{margin-top:10px}
+button:disabled{opacity:.45}
+.badge-plan{display:inline-block;background:#fdf3d8;border:1px solid var(--line);border-radius:999px;padding:2px 12px;font-size:13px;font-weight:800}
+#chat-live{white-space:pre-wrap;word-break:break-word}
+details{margin-top:12px}summary{font-weight:800;cursor:pointer}
 </style>
 </head>
 <body>
 <header><h1>המשרד של אוהד</h1><a href="../">לגלריה</a></header>
 <main>
+<section id="chat-section">
+<h2>צ׳אט עם הסוכן <span class="badge-plan">מצב תכנון</span></h2>
+<p class="note">מדברים, מתכננים, ורק כפתור ״נסח issue״ + אישור מפורש מפעילים בנייה. במצב תכנון שום דבר לא רץ ולא שורף מכסת בנייה.</p>
+<div class="chat-log" id="chat-log"></div>
+<div class="chat-row">
+<textarea id="chat-input" placeholder="מה בא לך לבנות? או: מה קורה עכשיו?"></textarea>
+<button id="chat-send">שלח</button>
+</div>
+<div class="btnrow">
+<button id="chat-draft-btn">נסח issue</button>
+<button class="alt" id="chat-status-btn">מה קורה עכשיו?</button>
+</div>
+<button class="alt" id="chat-clear">נקה שיחה</button>
+
+<div id="chat-draft-box" hidden>
+<h2 style="margin-top:18px">טיוטת issue — ערוך ואשר</h2>
+<label>כותרת</label><input id="chat-draft-title">
+<label>סוג</label>
+<select id="chat-draft-type"><option value="web">אתר / אפליקציית ווב</option><option value="game-web">משחק דפדפן</option><option value="android-apk">APK לאנדרואיד (רק אם בחרת במפורש)</option></select>
+<label>יעד</label>
+<select id="chat-draft-dest"><option value="new">ריפו חדש בשם שאבחר</option><option value="existing">ריפו קיים (עבודה בשורש שלו)</option></select>
+<label>שם הריפו</label><input id="chat-draft-repo" dir="ltr" placeholder="my-new-app" autocomplete="off" autocapitalize="none" spellcheck="false">
+<label>הבקשה</label><textarea id="chat-draft-request"></textarea>
+<label>תוכנית</label><textarea id="chat-draft-plan" placeholder="מוצר, עיצוב, בדיקות קבלה…"></textarea>
+<label>תצוגה מקדימה של ה־issue</label><textarea id="chat-draft-preview" readonly dir="auto"></textarea>
+<div class="btnrow">
+<button id="chat-approve">אשר ופתח issue — הפעל בנייה</button>
+<button class="alt" id="chat-manual">פתח ידנית ב־GitHub</button>
+</div>
+<p class="note">עם טוקן GitHub האישור פותח issue כ־ohadiyy ומפעיל. בלי טוקן נפתח issue מוכן ואתה שולח אותו ידנית. PDF/תמונות מצרפים בתוך ה־issue עצמו.</p>
+</div>
+
+<h2 style="margin-top:18px">לייב</h2>
+<div class="msg" id="chat-live">טוען…</div>
+<div class="btnrow">
+<button class="alt" id="chat-stop" disabled>עצור ריצה</button>
+<button class="alt" id="chat-rerun" disabled>הרץ מחדש מההתחלה</button>
+</div>
+<button class="alt" id="chat-followup">issue המשך / תיקון עם הקשר</button>
+<p class="note">״הרץ מחדש״ הוא rerun של GitHub מההתחלה, לא המשך מאמצע. להמשך עם שינוי — issue המשך.</p>
+
+<details>
+<summary>מפתחות BYOK — הקמה חד־פעמית</summary>
+<p class="note">האתר סטטי. אין שום מפתח בקוד או בריפו. המפתחות נשמרים <b>רק ב־localStorage של הדפדפן הזה</b>, נשלחים רק ל־NVIDIA / api.github.com, ולעולם לא ללוג, לקומיט או ל־issue. מחק אותם בכל רגע מהכפתור למטה.</p>
+<p class="note"><b>1. NVIDIA:</b> הדבק את המפתח שלך (nvapi-…). הצ׳אט רץ על Nemotron 3 Ultra עם חשיבה גבוהה; אם נכשל, מעבר גלוי ל־Nemotron 3.5 Super.</p>
+<label>מפתח NVIDIA</label><input type="password" id="chat-nvidia-key" placeholder="nvapi-…" autocomplete="off">
+<p class="note"><b>2. GitHub (אופציונלי אבל מומלץ):</b> <a href="https://github.com/settings/personal-access-tokens/new">צור טוקן fine-grained</a> — resource owner: <b>Ohad-apps</b>, גישה לריפו <b>manager-app בלבד</b>, הרשאות: <b>Issues: read-write</b> ו־<b>Actions: read-write</b>, תפוגה קצרה. זה הכול: הוא לא יכול לגעת בקוד, בסיקרטים או בריפואים אחרים. בלי טוקן עדיין מתכננים ומנסחים, ופותחים issue ידנית.</p>
+<label>טוקן GitHub</label><input type="password" id="chat-github-token" placeholder="github_pat_…" autocomplete="off">
+<div class="btnrow">
+<button id="chat-save-keys">שמור בדפדפן הזה</button>
+<button class="alt" id="chat-delete-keys">מחק מפתחות</button>
+</div>
+<p class="note" id="chat-key-state"></p>
+</details>
+</section>
+
 <section>
 <h2>הצוות</h2>
 <svg class="office" viewBox="0 0 720 340" role="img" aria-label="משרד דו מימדי">
@@ -125,5 +193,7 @@ table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-top:1px so
 </section>
 </main>
 <script src="manager.js"></script>
+<script src="chat-core.js"></script>
+<script src="chat.js"></script>
 </body>
 </html>
