@@ -1,44 +1,45 @@
 {
- "updated": "2026-12-29 21:24 UTC",
- "issue": 8,
- "task": "Build from scratch a complex iPhone web game where you play as a bus driver. Heb",
- "requests": 22,
- "plan": {
-  "project_type": "game-web",
-  "genre_skill": "game",
-  "estimated_requests": 12
+ "updated": "2026-12-30 23:58 UTC",
+ "issue": 9,
+ "task": "A rc car game. Open world and alot of cars. 2d but aa graphics",
+ "requests": 0,
+ "model": {
+  "primary": "nvidia/nemotron-3-ultra-550b-a55b",
+  "fallback": "nvidia/nemotron-3.5-super-vl-120b-a12b",
+  "fallback_active": false,
+  "fallback_events": []
  },
+ "plan": null,
  "rate": {
   "limit_rpm": 40,
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
   "tokens_available": 2.0,
-  "admitted": 8,
-  "total_wait_s": 2.0,
+  "admitted": 0,
+  "total_wait_s": 0.0,
   "observed_rpm": 0,
-  "peak_rpm": 18
+  "peak_rpm": 0
  },
  "agents": {
   "researcher": {
-   "state": "done",
-   "note": "מפרט מוכן"
+   "state": "working",
+   "note": "בדיקת חיים למודל"
   },
   "designer": {
-   "state": "done",
-   "note": "מוקאפ מוכן ומצולם"
+   "state": "idle",
+   "note": ""
   },
   "lead": {
-   "state": "done",
-   "note": "בנוי"
+   "state": "idle",
+   "note": ""
   },
   "tester": {
-   "state": "done",
-   "note": "מכני עבר, ויזואלי דולג (לא עבר)"
+   "state": "idle",
+   "note": ""
   },
   "critic": {
-   "state": "failed",
-   "note": "שופט דולג (503) — פורסם בלי שיפוט, מסומן"
+   "state": "idle",
+   "note": ""
   }
- },
- "visual_judge": "skipped-503-unjudged"
+ }
 }
