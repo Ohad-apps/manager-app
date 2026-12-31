@@ -1,4 +1,6 @@
 "use strict";
+/* Shared by live/projects/settings pages; every section guards on its
+   own ids so a page without them runs clean. */
 const AGENTS=[
  {id:"lead",name:"בונה"},
  {id:"critic",name:"מבקר"}];
@@ -20,13 +22,14 @@ async function loadStatus(){
     drawAgents(await r.json());}
   catch(e){$("statusline").textContent="לא הצלחתי לקרוא סטטוס: "+e;}
 }
-loadStatus();setInterval(loadStatus,30000);
+if($("statusline")){loadStatus();setInterval(loadStatus,30000);}
 
 
 function feed(who,text,err){
   const d=document.createElement("div");d.className="msg"+(err?" err":"");
   d.innerHTML="<b>"+escapeHtml(who)+":</b> "+escapeHtml(text);$("feed").prepend(d);
 }
+if($("dest-new")){
 // --- Destination: new repo (name Ohad picks) OR existing repo to work on ---
 let destMode="new", nameState="unknown"; // free | taken | invalid | unknown
 const REPO_RE=/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/;
@@ -137,17 +140,19 @@ $("ask").addEventListener("click",async()=>{
   }
 });
 
-fetch("../projects.json").then(r=>r.json()).then(d=>{
+}
+
+if($("repos"))fetch("../projects.json").then(r=>r.json()).then(d=>{
   $("repos").innerHTML=d.projects.map(p=>`<div class="repo"><span><b dir="ltr">${escapeHtml(p.name)}</b> <span class="he">${escapeHtml(p.he||"")}</span>${p.visual_judge==="skipped-503-unjudged"?' <span class="he">· לא נשפט ויזואלית</span>':""}</span>
     <span class="links">${p.site?`<a href="${p.site}">אתר</a>`:""}${p.release?`<a href="${p.release}">הורדה</a>`:""}<a href="https://github.com/Ohad-apps/${p.repo}">ריפו</a></span></div>`).join("");
 }).catch(e=>{$("repos").textContent="שגיאה: "+e;});
 
-fetch("../registry/errors.json").then(r=>r.json()).then(d=>{
+if($("errors"))fetch("../registry/errors.json").then(r=>r.json()).then(d=>{
   const counts={};d.errors.forEach(e=>counts[e.category]=(counts[e.category]||0)+e.count);
   $("errors").innerHTML="<p class='note'>"+d.errors.length+" שגיאות רשומות · "+
     Object.entries(counts).map(([k,v])=>escapeHtml(k)+": "+v).join(" · ")+"</p>";
 }).catch(e=>{$("errors").textContent="שגיאה: "+e;});
 
-fetch("../registry/lessons.md").then(r=>r.text()).then(t=>{
+if($("lessons"))fetch("../registry/lessons.md").then(r=>r.text()).then(t=>{
   $("lessons").innerHTML=t.split("\n").filter(l=>l.startsWith("## ")).map(l=>"• "+escapeHtml(l.slice(3))).join("<br>");
 }).catch(e=>{$("lessons").textContent="שגיאה: "+e;});
