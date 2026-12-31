@@ -18,7 +18,7 @@
   "limit_rpm": 40,
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
-  "tokens_available": 0.14,
+  "tokens_available": 0.93,
   "admitted": 5,
   "total_wait_s": 1.5,
   "observed_rpm": 22,
@@ -26,8 +26,8 @@
  },
  "agents": {
   "lead": {
-   "state": "working",
-   "note": "OpenCode תיקון 1"
+   "state": "done",
+   "note": "בנוי"
   },
   "critic": {
    "state": "working",
