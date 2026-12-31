@@ -81,7 +81,7 @@
     return null;
   }
 
-  const AGENT_HE = { researcher: "חוקר", designer: "מעצב", lead: "בונה ראשי", tester: "בודק", critic: "מבקר" };
+  const AGENT_HE = { lead: "בונה", critic: "מבקר" };
   const STATE_HE = { idle: "פנוי", working: "עובד", done: "סיים", failed: "נכשל" };
 
   /* Truthful one-paragraph live summary from real status.json + run.
