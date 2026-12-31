@@ -178,7 +178,9 @@ large projects (CAD-scale, APK, Godot/Unity) also get their own repo; the
 manager links to them and the gallery indexes both kinds.
 
 - `index.html` + `projects.json` — gallery
-- `manager/` — chat-first office: planning chat, live build, projects
+- `manager/` — separate page files: `chat.html` (planning chat), `live.html`
+  (live build), `projects.html`, `settings.html`; `index.html` redirects to
+  chat. iOS-style tab bar links load a real page each time (owner 2026-12-31)
 - `status.json` — live per-agent status, republished by the pipeline
 - `registry/errors.json` — every fixed error, counted, with the check added
 - `registry/lessons.md` — historical record only; NOT injected into any builder prompt (owner decision 2026-12-31)
