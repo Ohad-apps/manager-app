@@ -1,34 +1,17 @@
 "use strict";
 const AGENTS=[
- {id:"researcher",name:"חוקר",role:"מחקר ומפרט",x:70,color:"#7a9cc6"},
- {id:"designer",name:"מעצב",role:"מוקאפ ועיצוב",x:175,color:"#c69ac0"},
- {id:"lead",name:"בונה ראשי",role:"כותב את הליבה",x:280,color:"#5f7a63"},
- {id:"tester",name:"בודק",role:"בדיקות מכניות",x:385,color:"#c6a15b"},
- {id:"critic",name:"מבקר",role:"ביקורת תוכן",x:490,color:"#b3402e"}];
+ {id:"lead",name:"בונה"},
+ {id:"critic",name:"מבקר"}];
 const STATE={idle:"פנוי",working:"עובד",done:"סיים",failed:"נכשל"};
 const $=id=>document.getElementById(id);
 
 function drawAgents(status){
-  $("agents").innerHTML=AGENTS.map(a=>{
+  const mark={working:"● עובד",done:"✓ סיים",failed:"✗ נכשל",idle:"פנוי"};
+  $("statusline").innerHTML=(status.task?`<div class="note" style="margin-bottom:6px">${escapeHtml(status.task)}${status.issue?" · Issue #"+status.issue:""}</div>`:"")+
+  AGENTS.map(a=>{
     const s=(status.agents&&status.agents[a.id])||{state:"idle",note:""};
-    return `<g class="agent ${s.state}" transform="translate(${a.x},150)">
-      <g class="body">
-      <circle class="head" cx="0" cy="0" r="21" fill="#f2c79b"/>
-      <path d="M-21 -6a21 21 0 0 1 42 0z" fill="#3a332a"/>
-      <rect x="-23" y="20" width="46" height="44" rx="11" fill="${a.color}"/>
-      <g class="arm" style="transform-origin:18px 34px"><rect x="14" y="30" width="26" height="9" rx="4" fill="${a.color}"/></g>
-      <circle class="badge" cx="24" cy="-16" r="8" stroke="#fff" stroke-width="2"/>
-      </g>
-      <rect x="-44" y="62" width="88" height="11" rx="4" fill="#8a6f4d"/>
-      <rect x="-30" y="38" width="34" height="24" rx="3" fill="#26302a"/><rect x="-27" y="41" width="28" height="18" fill="#cfe3d2"/>
-      <text x="0" y="96" text-anchor="middle" font-size="14" font-weight="800" fill="#1c2420">${a.name}</text>
-      <text x="0" y="114" text-anchor="middle" font-size="11" fill="#6a7268">${a.role}</text>
-    </g>`;}).join("");
-  $("board-task").textContent=status.task?String(status.task).slice(0,26):"אין משימה פעילה";
-  $("statusline").innerHTML=AGENTS.map(a=>{
-    const s=(status.agents&&status.agents[a.id])||{state:"idle",note:""};
-    return `<div class="st"><span><b>${a.name}</b>${s.note?" · "+escapeHtml(s.note):""}</span><span class="pill ${s.state}">${STATE[s.state]||s.state}</span></div>`;
-  }).join("")+(status.updated?`<div class="note">עודכן: ${escapeHtml(status.updated)}${status.issue?" · Issue #"+status.issue:""}${status.requests?" · בקשות מודל: "+status.requests:""}${status.plan?" · תוכנית: "+escapeHtml(status.plan.project_type)+(status.plan.genre_skill?"/"+escapeHtml(status.plan.genre_skill):""):""}${status.rate?" · קצב: "+(status.rate.observed_rpm||0)+"/"+status.rate.limit_rpm+" לדקה":""}</div>`:"");
+    return `<div class="st"><span class="who"><b>${a.name}</b>${s.note?" · "+escapeHtml(s.note):""}</span><span class="pill ${s.state}">${mark[s.state]||s.state}</span></div>`;
+  }).join("")+(status.updated?`<div class="note" style="margin-top:8px">עודכן ${escapeHtml(status.updated)}${status.requests?" · בקשות: "+status.requests:""}${status.rate?" · קצב "+(status.rate.observed_rpm||0)+"/"+status.rate.limit_rpm:""}${status.model&&status.model.fallback_active?" · fallback פעיל":""}</div>`:"");
 }
 function escapeHtml(s){return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));}
 async function loadStatus(){
@@ -155,30 +138,14 @@ $("ask").addEventListener("click",async()=>{
 });
 
 fetch("../projects.json").then(r=>r.json()).then(d=>{
-  $("repos").innerHTML=d.projects.map(p=>`<div class="repo"><b dir="ltr">${p.name}</b> · ${p.he}
-    <div class="links">
-      ${p.site?`<a href="${p.site}">אתר חי</a>`:""}${p.release?`<a href="${p.release}">הורדה</a>`:""}
-      <a href="https://github.com/Ohad-apps/${p.repo}">ריפו</a>
-      <a href="https://github.com/Ohad-apps/${p.repo}/issues">Issues</a>
-      <a href="https://github.com/Ohad-apps/${p.repo}/issues/new">Issue חדש</a>
-      <a href="https://github.com/Ohad-apps/${p.repo}/actions">Actions</a>
-      <a href="https://github.com/Ohad-apps/${p.repo}/releases">Releases</a>
-      <a href="https://github.com/Ohad-apps/${p.repo}/settings/secrets/actions">Secrets</a>
-      <a href="https://github.com/Ohad-apps/${p.repo}/settings/pages">Pages</a>
-    </div></div>`).join("")+
-    `<div class="repo"><b>הארגון</b><div class="links">
-      <a href="https://github.com/orgs/Ohad-apps/repositories">כל הריפואים</a>
-      <a href="https://github.com/organizations/Ohad-apps/settings/secrets/actions">סיקרטים של הארגון</a>
-      <a href="https://github.com/organizations/Ohad-apps/settings/profile">הגדרות ארגון</a>
-    </div></div>`;
+  $("repos").innerHTML=d.projects.map(p=>`<div class="repo"><span><b dir="ltr">${escapeHtml(p.name)}</b> <span class="he">${escapeHtml(p.he||"")}</span>${p.visual_judge==="skipped-503-unjudged"?' <span class="he">· לא נשפט ויזואלית</span>':""}</span>
+    <span class="links">${p.site?`<a href="${p.site}">אתר</a>`:""}${p.release?`<a href="${p.release}">הורדה</a>`:""}<a href="https://github.com/Ohad-apps/${p.repo}">ריפו</a></span></div>`).join("");
 }).catch(e=>{$("repos").textContent="שגיאה: "+e;});
 
 fetch("../registry/errors.json").then(r=>r.json()).then(d=>{
   const counts={};d.errors.forEach(e=>counts[e.category]=(counts[e.category]||0)+e.count);
-  $("errors").innerHTML="<p class='note'>סך הכול "+d.errors.length+" שגיאות רשומות · "+
-    Object.entries(counts).map(([k,v])=>k+": "+v).join(" · ")+"</p>"+
-    "<table><tr><th>פרויקט</th><th>שגיאה</th><th>בדיקה שנוספה</th></tr>"+
-    d.errors.map(e=>`<tr><td>${escapeHtml(e.project)}</td><td>${escapeHtml(e.error)}</td><td>${escapeHtml(e.check)}</td></tr>`).join("")+"</table>";
+  $("errors").innerHTML="<p class='note'>"+d.errors.length+" שגיאות רשומות · "+
+    Object.entries(counts).map(([k,v])=>escapeHtml(k)+": "+v).join(" · ")+"</p>";
 }).catch(e=>{$("errors").textContent="שגיאה: "+e;});
 
 fetch("../registry/lessons.md").then(r=>r.text()).then(t=>{
