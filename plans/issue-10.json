@@ -1,0 +1,25 @@
+{
+ "issue": 10,
+ "task": "דף נחיתה כולל liquid glass בשביל חברת נדלן מצליחה.",
+ "recorded": "2026-12-31 08:55 UTC",
+ "plan": {
+  "project_type": "web",
+  "genre_skill": null,
+  "acceptance_tests": [
+   "הדף נטען בלי שגיאות ומציג את התוכן המבוקש",
+   "כל הכפתורים והפקדים מגיבים בלחיצה",
+   "הפריסה תקינה באייפון 390x844 בלי חפיפות",
+   "אין undefined/NaN/תוכן ריק מוצג"
+  ],
+  "implementation_order": [
+   "builder writes index.html/style.css/app.js",
+   "mechanical gates + screenshots",
+   "critic judges against the issue plan",
+   "one focused repair if the critic fails it"
+  ],
+  "risks": [],
+  "estimated_requests": 10,
+  "rationale": "plan/spec taken deterministically from the issue (planning chat); builder+critic only"
+ },
+ "pipeline": "web"
+}
