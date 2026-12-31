@@ -27,7 +27,7 @@
  "agents": {
   "lead": {
    "state": "working",
-   "note": "סוג web, קורא קבצים מצורפים"
+   "note": "OpenCode בונה"
   },
   "critic": {
    "state": "idle",
