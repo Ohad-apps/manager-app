@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-31 08:55 UTC",
+ "updated": "2026-12-31 08:58 UTC",
  "issue": 10,
  "task": "דף נחיתה כולל liquid glass בשביל חברת נדלן מצליחה.",
- "requests": 1,
+ "requests": 10,
  "model": {
   "primary": "nvidia/nemotron-3-ultra-550b-a55b",
   "fallback": "nvidia/nemotron-3.5-super-vl-120b-a12b",
@@ -21,7 +21,7 @@
   "tokens_available": 2.0,
   "admitted": 1,
   "total_wait_s": 0.0,
-  "observed_rpm": 1,
+  "observed_rpm": 9,
   "peak_rpm": 1
  },
  "agents": {
@@ -30,8 +30,8 @@
    "note": "OpenCode בונה"
   },
   "critic": {
-   "state": "idle",
-   "note": ""
+   "state": "working",
+   "note": "שערים מכניים, אז מבקר (סבב 1)"
   }
  }
 }
