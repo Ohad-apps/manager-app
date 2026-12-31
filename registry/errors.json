@@ -648,6 +648,17 @@
    "check": "test_pipeline ultra/fallback wrapper test; test_opencode_builder config 8192; live proof awaits next build",
    "count": 1,
    "date": "2026-12-30"
+  },
+  {
+   "id": "E-060",
+   "project": "manager-app/carstc",
+   "category": "visual-qa",
+   "error": "visual QA skipped: visual judge failed on all models/variants nvidia/nemotron-3.5-super-vl-120b-a12b 720px/q72=86201B, nvidia/nemotron-3.5-super-vl-120b-a12b 480px/q58=62504B, nvidia/nemotron-3.5-supe",
+   "cause": "vision model 503/unavailable after retry",
+   "fix": "reported skipped in status/meta, not passed",
+   "check": "visual-skipped flag; screenshots in artifacts",
+   "count": 1,
+   "date": "2026-12-31"
   }
  ]
 }
