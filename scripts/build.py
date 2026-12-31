@@ -30,7 +30,8 @@ import apk as apkmod
 import opencode_builder as ocb
 
 ROOT = Path(__file__).resolve().parent.parent
-# Owner 2026-12-30: ALL text agents (planner/researcher/designer/builder)
+# Owner 2026-12-30/31: the builder (only text agent; planning
+# happens in chat with Ohad, critic is vision)
 # run Nemotron 3 Ultra with HIGH thinking; on model failure they switch
 # VISIBLY to Nemotron 3.5 Super (log + registry + status/meta), sticky
 # for the rest of the run. Exact IDs probed live 2026-12-30: Ultra
@@ -58,10 +59,10 @@ ISSUE = os.environ.get("ISSUE_NUMBER", "")
 TITLE = os.environ.get("ISSUE_TITLE", "")
 BODY = os.environ.get("ISSUE_BODY", "")
 EXTRA = os.environ.get("EXTRA_INSTRUCTION", "").strip()
-AGENTS = ["researcher", "designer", "lead", "tester", "critic"]
+AGENTS = ["lead", "critic"]  # builder + critic only (owner 2026-12-31)
 REQUESTS = {"count": 0, "last": 0.0, "stamps": [], "peak_rpm": 0}
 # Shared 40 RPM token bucket (orchestrator.py): burst 2 admits the
-# researcher+designer parallel pair, refill 38/min, so no 60s window
+# burst, refill 38/min, so no 60s window
 # exceeds 40 admissions. Tokens unlimited; rate is the constraint.
 BUCKET = orch.TokenBucket(capacity=2, refill_per_minute=38)
 PLAN = {"plan": None}
@@ -1450,7 +1451,7 @@ GENRE_KEYWORDS = [
 
 def select_skills(text):
     """Genre skill packs loaded selectively (owner 2026-12-29): only the
-    relevant pack (+ hebrew-rtl for Hebrew) enters designer/builder
+    relevant pack (+ hebrew-rtl for Hebrew) enters the builder
     prompts, never the whole library. Large context is not a reason to
     dilute attention with irrelevant instructions."""
     low = (text or "").lower()
@@ -1476,9 +1477,54 @@ def load_skill_packs(names):
     return "\n\n".join(packs)
 
 
-def lessons():
-    p = ROOT / "registry" / "lessons.md"
-    return p.read_text()[:3000] if p.exists() else ""
+# Owner decision 2026-12-31: NO lessons are injected into any builder
+# prompt/context. registry/lessons.md + errors.json are a historical
+# record for the platform only. The builder gets issue + spec + plan
+# + genre skills + gates, nothing from the registry.
+
+def issue_plan_spec(title, body, explicit, task):
+    """Builder+critic factory (owner 2026-12-31): no planner/researcher/
+    designer agents. The plan/spec come deterministically from the
+    issue itself (drafted in the planning chat with Ohad): explicit
+    Type line routes the pipeline, bullet lines become acceptance
+    tests, genre skill by keyword. Stub types stop visibly."""
+    ptype = explicit
+    if ptype is None:
+        low = (title or "").lower()
+        if re.search(r"\brust\b", low):
+            ptype = "rust"
+        elif re.search(r"\bgodot\b", low):
+            ptype = "godot"
+        else:
+            ptype = "web"
+    bullets = [re.sub(r"^\s*[-*•]\s*", "", l).strip()
+               for l in (body or "").splitlines()
+               if re.match(r"^\s*[-*•]\s+\S", l)]
+    bullets = [b for b in bullets if len(b) >= 8][:7]
+    tests = bullets or [
+        "הדף נטען בלי שגיאות ומציג את התוכן המבוקש",
+        "כל הכפתורים והפקדים מגיבים בלחיצה",
+        "הפריסה תקינה באייפון 390x844 בלי חפיפות",
+        "אין undefined/NaN/תוכן ריק מוצג",
+    ]
+    skill_names, _ = select_skills((title or "") + "\n" + (body or ""))
+    genre = next((n for n in skill_names if n != "hebrew-rtl"), None)
+    plan = {"project_type": ptype, "genre_skill": genre,
+            "acceptance_tests": tests,
+            "implementation_order": ["builder writes index.html/style.css/app.js",
+                                     "mechanical gates + screenshots",
+                                     "critic judges against the issue plan",
+                                     "one focused repair if the critic fails it"],
+            "risks": [], "estimated_requests": 10,
+            "rationale": "plan/spec taken deterministically from the issue "
+                         "(planning chat); builder+critic only"}
+    hebrew = any("\u0590" <= ch <= "\u05ff" for ch in (title or "") + (body or ""))
+    spec = {"name": task, "goal": task, "core_feature": task,
+            "features": bullets, "acceptance_tests": tests,
+            "language": "he" if hebrew else "en",
+            "request": (body or "")[:6000]}
+    return plan, spec
+
 
 
 def main():
@@ -1493,74 +1539,21 @@ def main():
         set_status(task, states)
     try:
         # Life-probe before spending real quota (visible, counted).
-        mark("researcher", "working", "בדיקת חיים למודל")
+        mark("lead", "working", "בדיקת חיים למודל")
         call_model("Reply with OK only.", "ping", 2000, thinking=True,
                    label="life-probe")
         print(f"life-probe OK: primary={MODEL} "
               f"fallback_active={MODEL_FALLBACK['active']}")
 
-
-        # --- Deterministic orchestrator plan step (RESEARCH.md) ---
-        # Planner (high thinking) fills a typed plan; deterministic
-        # schema validation gates it. Invalid = visible stop. Stub
-        # types (android-apk/rust/godot) and unknown: plan recorded,
-        # Ohad asked on the issue, NEVER silently built as web.
-        mark("researcher", "working", "מתכנן: תוכנית מובנית לפני בנייה")
+        # Builder + critic only (owner 2026-12-31). Planning happened
+        # in the chat with Ohad; the issue IS the plan/spec. Routing
+        # is deterministic from the explicit Type line; stub types
+        # stop visibly, never silently built as web. APK only on an
+        # explicit Type: android-apk.
         explicit = orch.explicit_type(TITLE, BODY)
-        plan_prompt = (
-            "You are the planner of a deterministic software factory. "
-            "Output ONLY a JSON object with exactly these fields: "
-            '{"project_type": "web"|"game-web"|"android-apk"|"rust"|'
-            '"godot"|"unknown", "genre_skill": "canvas-simulation"|'
-            '"game"|"dashboard"|"form-tool"|null, '
-            '"acceptance_tests": [4-7 concrete observable checks], '
-            '"implementation_order": [2-12 ordered steps], '
-            '"risks": [strings], "estimated_requests": int, '
-            '"rationale": str}. '
-            "web = website/web app (fully supported). game-web = "
-            "browser canvas game (supported, web pipeline). "
-            "android-apk = native Android app, supported ONLY when the "
-            "issue explicitly says Type: android-apk. rust/godot = "
-            "NOT yet supported; say so, never relabel as web. unknown = you "
-            "cannot classify confidently. A request that merely runs "
-            "in a browser on a phone/tablet is web, not android-apk. "
-            "Web output contract: index.html + style.css + app.js "
-            "(multi-file, no bundler/framework). "
-            "estimated_requests: model calls for the whole build, "
-            "typically 6-15. No code, no prose outside the JSON.")
-        plan_user = (f"Request title: {TITLE}\nDestination: "
-                     f"{describe(dest)}\n"
-                     + (f"Explicit Type constraint from issue: {explicit} "
-                        "(project_type MUST equal this)\n" if explicit else "")
-                     + f"\n{BODY[:6000]}"
-                     + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}"
-                        if EXTRA else ""))
-        plan_required = ["project_type", "acceptance_tests",
-                         "implementation_order", "estimated_requests",
-                         "rationale"]
-        plan = json_stage(plan_prompt, plan_user, plan_required,
-                          "plan", max_tokens=20000, thinking=True,
-                          label="planner")
-        problems = orch.validate_plan(plan, explicit)
-        if problems:
-            # One concrete-feedback repair (self-debugging evidence),
-            # then a visible stop. No silent fixing, no guessing.
-            print("plan schema invalid:", problems)
-            plan = json_stage(
-                plan_prompt + " Your previous plan was invalid: "
-                + "; ".join(problems) + ". Fix exactly those problems.",
-                plan_user + "\n\nPrevious invalid plan:\n"
-                + json.dumps(plan, ensure_ascii=False)[:3000],
-                plan_required, "plan-repair",
-                max_tokens=20000, thinking=True, label="planner-repair")
-            problems = orch.validate_plan(plan, explicit)
-        if problems:
-            raise RuntimeError(
-                "orchestrator plan invalid after one repair, visible "
-                "stop (no build): " + "; ".join(problems))
+        plan, spec = issue_plan_spec(TITLE, BODY, explicit, task)
         PLAN["plan"] = plan
-        print("PLAN:", json.dumps(plan, ensure_ascii=False))
-        # Record the plan in the repo (event stream), stub or not.
+        print("PLAN (from issue):", json.dumps(plan, ensure_ascii=False))
         plans_dir = ROOT / "plans"
         plans_dir.mkdir(exist_ok=True)
         plan_path = plans_dir / f"issue-{ISSUE or 'unknown'}.json"
@@ -1571,7 +1564,7 @@ def main():
             ensure_ascii=False, indent=1))
         if orch.pipeline_for(plan["project_type"], explicit) is None:
             comment(orch.stub_comment(plan))
-            mark("researcher", "failed",
+            mark("lead", "failed",
                  f"סוג {plan['project_type']}: stub, ממתין לאוהד")
             commit(["status.json", f"plans/{plan_path.name}"],
                    f"plan recorded, stub stop {plan['project_type']} "
@@ -1580,28 +1573,17 @@ def main():
                 f"project type {plan['project_type']} is a visible "
                 "stub/unknown: plan recorded in plans/, Ohad asked on "
                 "the issue, not built as web")
-        comment(orch.plan_comment(plan, REQUESTS["count"],
-                                  BUCKET.limit_rpm))
+        comment("בונה + מבקר בלבד. התוכנית מה־issue עצמו (צ׳אט התכנון).\n"
+                f"סוג: **{plan['project_type']}** · סקיל: "
+                f"{plan['genre_skill'] or 'ללא'} · מגבלה "
+                f"{BUCKET.limit_rpm} בקשות/דקה.\nמבחני קבלה:\n"
+                + "\n".join(f"- {t}" for t in plan["acceptance_tests"]))
         commit(["status.json", f"plans/{plan_path.name}"],
-               f"plan recorded {plan['project_type']} issue #{ISSUE}")
-        mark("researcher", "working",
-             f"תוכנית: {plan['project_type']}, קורא קבצים מצורפים")
+               f"plan from issue {plan['project_type']} issue #{ISSUE}")
+        mark("lead", "working", f"סוג {plan['project_type']}, קורא קבצים מצורפים")
 
         if plan["project_type"] == "android-apk":
             # Explicit Type: android-apk only (pipeline_for gated it).
-            mark("researcher", "working", "מפרט APK")
-            spec = json_stage(
-                "You are the researcher for a native Android app. Output "
-                'ONLY JSON: {"name": str, "goal": str, "core_feature": str, '
-                '"features": [str], "acceptance_tests": [str], '
-                '"language": "he"|"en"}. No code.',
-                f"Plan: {json.dumps(plan, ensure_ascii=False)}\n"
-                f"Request: {TITLE}\n\n{BODY[:6000]}"
-                + (f"\n\nEXTRA EMPHASIS: {EXTRA}" if EXTRA else ""),
-                ["name", "goal", "core_feature", "features"], "apk-spec",
-                max_tokens=20000, thinking=True, label="researcher")
-            mark("researcher", "done", "מפרט APK מוכן")
-            mark("designer", "done", "APK: אין מוקאפ, UI תוכנתי בקוטלין")
             code, problems = "", ["not built yet"]
             for attempt in range(3):
                 mark("lead", "working",
@@ -1617,14 +1599,14 @@ def main():
                     + json.dumps(spec, ensure_ascii=False)
                     + "\nAcceptance tests: "
                     + str(spec.get("acceptance_tests", []))
-                    + f"\nLessons:\n{lessons()}\n\n" + instr,
+                    + "\n\n" + instr,
                     20000, max_http_retries=2, thinking=True,
                     label="apk-builder")
                 code = apkmod.extract_kotlin(text)
                 problems = apkmod.kotlin_problems(code)
                 files = apkmod.project_files(spec.get("name", task), code)
                 if not problems:
-                    mark("tester", "working", "קומפילציית APK (gradle)")
+                    mark("critic", "working", "קומפילציית APK (gradle)")
                     ok, log, apk_path = apkmod.compile_apk(
                         files, ROOT / "build-output" / "apk-project")
                     print("APK compile:", ok, log[-1500:])
@@ -1632,13 +1614,12 @@ def main():
                         problems = []
                         break
                     problems = [f"gradle assembleDebug failed: {log[-1200:]}"]
-                mark("tester", "failed", "; ".join(problems)[:80])
+                mark("critic", "failed", "; ".join(problems)[:80])
             if problems:
                 raise RuntimeError("APK gate failed after repairs: "
                                    + "; ".join(problems)[:500])
             mark("lead", "done", "APK בנוי")
-            mark("tester", "done", "קומפילציה עברה, שופט ויזואלי לא חל על APK")
-            mark("critic", "done", "APK: ביקורת קומפילציה, לא ויזואלית")
+            mark("critic", "done", "קומפילציה עברה, שופט ויזואלי לא חל על APK")
             out = ROOT / "build-output"
             out.mkdir(exist_ok=True)
             for rel, content in files.items():
@@ -1695,152 +1676,27 @@ def main():
             comment("אזהרה: חלק מהקבצים המצורפים לא נקראו, ממשיכים עם "
                     "הבקשה עצמה. לא שקט:\n- " + "\n- ".join(attach_warnings))
 
-        # Genre skill from the validated plan (keyword selection is
-        # only a fallback if the planner named none); hebrew-rtl is
-        # added deterministically for Hebrew requests.
-        if plan.get("genre_skill"):
-            skill_names = [plan["genre_skill"]]
-            if any("\u0590" <= ch <= "\u05ff" for ch in TITLE + BODY):
-                skill_names.append("hebrew-rtl")
-            skill_text = load_skill_packs(skill_names)
-        else:
-            skill_names, skill_text = select_skills(TITLE + "\n" + BODY)
-        print("genre skills loaded (selective, plan-driven):", skill_names)
+        # Genre skill by keyword from the issue (+ hebrew-rtl).
+        skill_names, skill_text = select_skills(TITLE + "\n" + BODY)
+        print("genre skills loaded (selective):", skill_names)
         skill_block = (f"Genre skill pack(s) {skill_names} - follow "
                        f"them:\n{skill_text}\n\n" if skill_text else "")
-        # Researcher (spec) and designer (static mockup) in PARALLEL:
-        # designer works from the request itself, no need to wait for spec.
-        mark("researcher", "working", "מפרט (במקביל למעצב)")
-        mark("designer", "working", "מוקאפ (במקביל לחוקר)")
-        def do_research():
-            return json_stage(
-                "You are the researcher. Output ONLY a JSON object: "
-                '{"name": str, "goal": str, "core_feature": str, '
-                '"screens": [str], "features": [str], "data": str, '
-                '"acceptance_tests": [str], '
-                '"language": "he"|"en"}. acceptance_tests: 4-7 concrete '
-                'observable checks a tester can verify in the rendered '
-                'page (e.g. "clicking pause stops movement", "population '
-                'number changes over time"). No code, no prose.',
-                f"Genre skills selected: {skill_names}. Set genre to the "
-                f"primary one.\nOrchestrator plan (binding): "
-                f"{json.dumps(plan, ensure_ascii=False)}\n"
-                "Your acceptance_tests MUST include the plan's "
-                "acceptance_tests (you may add at most 2).\n"
-                f"Request title: {TITLE}\nDestination: {describe(dest)}\n"
-                f"Existing app: {existing_note}\n\n{BODY[:6000]}"
-                + (f"\n\nEXTRA EMPHASIS FOR THIS RERUN (boss instruction, follow it): {EXTRA}" if EXTRA else "")
-                + (f"\n\nAttachment summary:\n{attach_summary[:4000]}"
-                   if attach_summary else ""),
-                ["name", "goal", "core_feature", "features"], "spec",
-                max_tokens=20000, thinking=True, label="researcher")
-        def do_design():
-            return call_model(
-                "You are the designer. Output ONLY a complete static "
-                "HTML/CSS mockup (REFERENCE ONLY): layout, colors, typography, "
-                "realistic sample content, mobile-first, Hebrew RTL if "
-                "the request is Hebrew, <title> and viewport meta. "
-                "NO JavaScript at all. Restrained colors, no "
-                "gradients/glow, no generic AI-slop cards. This mockup is "
-                "the visual reference target: the builder writes HTML/CSS (pass 1) then JS "
-                "(pass 2) to match it. Make "
-                "it look like a finished polished product with sample "
-                "values everywhere. Canvas elements get explicit CSS "
-                "width/height. Canvas must never overlay controls: "
-                "panels/buttons get position relative + z-index above "
-                "canvas. "
-                "CRITICAL: give EVERY element the app will need a unique "
-                "descriptive camelCase id attribute: canvas, every button, "
-                "slider, select, stat value, chart, panel, modal, list. "
-                "These ids become the locked id contract for the builder's "
-                "full file; an element without an id cannot be "
-                "wired up later. AFTER the HTML, add an HTML comment "
-                "<!-- BUILDER PACKET ... --> with very detailed "
-                "instructions for a builder that does not think: exact "
-                "layout measurements, id list with roles, exact color "
-                "values used, forbidden patterns, edge cases. "
-                "For canvas genres the packet MUST contain a SCENE "
-                "CONTRACT section: exact palette (hex, no default "
-                "beige/brown), grid cell size and coordinates for "
-                "every placed entity, non-overlap rule with minimum "
-                "spacing, roads/paths between entities, building "
-                "construction (wall color, distinct roof color, "
-                "windows, shadow offset), figure design (body+head, "
-                "color by state, never one identical circle), label "
-                "rules (only above a size threshold, never clipped), "
-                "and z-order. The builder "
-                "receives it verbatim and only executes.",
-                skill_block + f"Orchestrator plan: "
-                f"{json.dumps(plan, ensure_ascii=False)}\n"
-                f"Request title: {TITLE}\n\n{BODY[:4000]}"
-                + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""),
-                24000, thinking=True, label="designer")
-        with ThreadPoolExecutor(max_workers=2) as ex:
-            f_spec, f_mock = ex.submit(do_research), ex.submit(do_design)
-            spec = f_spec.result()
-            mockup_html = extract_html(f_mock.result())
-        designer_packet = ""
-        _pm = re.search(r"<!--\s*BUILDER PACKET(.*?)-->", mockup_html or "", re.S)
-        if _pm:
-            designer_packet = _pm.group(1).strip()[:6000]
-            mockup_html = mockup_html.replace(_pm.group(0), "")
-        print("designer packet chars:", len(designer_packet),
-              "researcher packet chars:",
-              len(str(spec.get("builder_packet", ""))))
-        if mockup_html:
-            mockup_html = fix_mockup(mockup_html, spec)
-        locked_ids = extract_ids(mockup_html)
-        print(f"locked mockup ids ({len(locked_ids)}): {locked_ids}")
-        mark("researcher", "done", "מפרט מוכן")
-        design = {"mockup": "static HTML/CSS mockup screenshot is the target"}
-        mockup_shot = None
-        if mockup_html:  # partial mockup still renders; screenshot is the target
-            try:
-                shots, _, _ = screenshot_html(
-                    mockup_html, ROOT / "build-output" / "screenshots")
-                mockup_shot = shots[0].rename(
-                    shots[0].with_name("mockup-iphone.png"))
-                shots[1].rename(shots[1].with_name("mockup-desktop.png"))
-                mark("designer", "done", "מוקאפ מוכן ומצולם")
-            except Exception as e:
-                print("mockup screenshot failed (builder gets HTML only):", e)
-                mark("designer", "done", "מוקאפ מוכן (צילום נכשל)")
-        else:
-            mockup_html = ""
-            mark("designer", "failed", "מוקאפ לא תקין, הבונה בלי מוקאפ")
-
-        # Two-pass builder (owner 2026-12-29): pass 1 HTML/CSS only,
-        # validated; pass 2 JS only against locked pass-1 HTML; the
-        # pipeline assembles. Repairs JS-only unless HTML defect proven.
-        packet_block = (
-            "=== BUILDER INSTRUCTION PACKET (verbatim from the thinking "
-            "researcher+designer; you do not decide, you execute "
-            "exactly) ===\n"
-            f"[Researcher packet]\n{spec.get('builder_packet','')}\n\n"
-            f"[Designer packet]\n{designer_packet}\n\n")
-        mockup_img = None
-        if mockup_shot and Path(mockup_shot).exists():
-            mockup_img = ["data:image/png;base64," + base64.b64encode(
-                Path(mockup_shot).read_bytes()).decode()]
-
-        # OpenCode lead builder (owner 2026-12-29): coding-agent loop
-        # in an isolated workspace OUTSIDE this repo. NVIDIA secret
-        # only, scrubbed env (no GitHub token), edit allowlist =
-        # index.html/style.css/app.js, steps/time budgets. It reads
-        # context/ (spec, packet, mockup, skills, lessons), writes
-        # the three files, self-checks with node --check, and our
-        # gates/judge below judge the result exactly as before.
+        # Builder (OpenCode, high thinking) + critic only. The issue
+        # drafted in the planning chat is the plan/spec; no internal
+        # planner/researcher/designer, no mockup, no packet, no lessons.
+        locked_ids = []
+        design = {"issue_plan": BODY[:2000]}
         oc_ws = Path("/tmp/manager-opencode-workspace")
         oc_ctx = oc_ws / "context"
         oc_ctx.mkdir(parents=True, exist_ok=True)
+        (oc_ctx / "issue.md").write_text(
+            f"# {TITLE}\n\n{BODY[:9000]}"
+            + (f"\n\nEXTRA EMPHASIS (boss instruction): {EXTRA}" if EXTRA else ""))
         (oc_ctx / "spec.json").write_text(
             json.dumps(spec, ensure_ascii=False, indent=1))
         (oc_ctx / "plan.json").write_text(
             json.dumps(plan, ensure_ascii=False, indent=1))
-        (oc_ctx / "packet.md").write_text(packet_block[:9000])
-        (oc_ctx / "mockup.html").write_text((mockup_html or "")[:9000])
         (oc_ctx / "skills.md").write_text(skill_block[:7000])
-        (oc_ctx / "lessons.md").write_text(lessons()[:4000])
         if existing_html:
             (oc_ctx / "existing-index.html").write_text(existing_html)
         if attach_summary:
@@ -1848,24 +1704,27 @@ def main():
 
         def oc_prompt(instruction):
             return (
-                "You are the lead builder of a software factory. Build "
-                "a complete multi-file web app in THIS directory: "
+                "You are the builder of a software factory, with high "
+                "thinking. The plan was made with the owner in a "
+                "planning chat and is written in context/issue.md - "
+                "that issue IS the plan and spec. Read "
+                "context/issue.md, context/spec.json, "
+                "context/plan.json and context/skills.md first"
+                + (", plus context/attachments.md" if attach_summary else "")
+                + ".\n"
+                "Build a complete multi-file web app in THIS directory: "
                 "exactly index.html + style.css + app.js. You may edit "
-                "ONLY those three files. Read context/spec.json, "
-                "context/plan.json, context/packet.md, "
-                "context/mockup.html (visual target), context/skills.md "
-                "and context/lessons.md first.\n"
+                "ONLY those three files.\n"
                 "Contract: index.html links style.css in <head> and "
                 "loads app.js before </body>; no inline <style>/<script> "
                 "logic; no frameworks, no bundler, no external assets "
-                "or APIs. Mobile-first iPhone viewport, controls "
-                "visible and touchable in the first viewport, Hebrew "
-                "RTL if spec language=he, <title> + viewport meta.\n"
-                + (ID_RULE + f"Locked ids, EVERY one must exist as an "
-                   f"element and be wired in app.js: {locked_ids}\n"
-                   if locked_ids else
-                   "Give every canvas/button/slider/stat/panel a unique "
-                   "descriptive camelCase id and wire every one.\n")
+                "or APIs. Mobile-first iPhone viewport 390x844, controls "
+                "visible and touchable in the first viewport, no "
+                "horizontal scroll, Hebrew RTL if spec language=he, "
+                "<title> + viewport meta. Clean design, no AI slop: "
+                "restrained colors, no glow/gradients/generic cards.\n"
+                "Give every canvas/button/slider/stat/panel a unique "
+                "descriptive camelCase id and wire every one.\n"
                 + FUNCTION_RULE + "\n"
                 "Define every function you call; reference only element "
                 "ids that exist in index.html. Wire EVERY control, "
@@ -1876,8 +1735,8 @@ def main():
                 "undefined, or empty charts.\n"
                 f"Acceptance tests (must pass in rendered page): "
                 f"{spec.get('acceptance_tests', [])}\n"
-                f"Implementation order: "
-                f"{plan.get('implementation_order', [])}\n"
+                "A critic will screenshot the result and judge it "
+                "against the issue plan above the mechanical gates.\n"
                 "Write index.html FIRST, then style.css, then app.js, "
                 "one file per step; do not spend steps summarizing "
                 "context. Before finishing: run exactly "
@@ -1979,8 +1838,8 @@ def main():
                                     + "\n</style></head>", 1)
             html = assemble(html, js_code)
             pass1_html = html
-            mark("tester", "working",
-                 f"בדיקה {attempt + 1} מכנית, אז ויזואלית")
+            mark("critic", "working",
+                 f"שערים מכניים, אז מבקר (סבב {attempt + 1})")
             cand = ROOT / "build-output" / "screenshots"
             cand.mkdir(parents=True, exist_ok=True)
             (cand / "candidate.html").write_text(html)
@@ -2005,11 +1864,10 @@ def main():
                 problems = problems + [
                     f"runtime JS errors in rendered page: {js_errors[:3]}"]
             if not problems and shot_paths:
-                mark("tester", "working", "בדיקה ויזואלית: שופט צילומי מסך")
-                mark("critic", "working", "מבקר בתוך השופט הוויזואלי")
+                mark("critic", "working", "מבקר מול תוכנית ה־issue")
                 try:
                     problems, visual_verdict = visual_judge(
-                        spec, design, shot_paths, console_errors, mockup_shot)
+                        spec, design, shot_paths, console_errors, None)
                     visual_skipped = False
                     print("VISUAL QA:", json.dumps(visual_verdict,
                                                    ensure_ascii=False)[:500])
@@ -2019,8 +1877,8 @@ def main():
                     visual_skipped = True
                     visual_verdict = {"skipped": str(e)[:200]}
                     problems = []
-                    mark("tester", "working",
-                         "ויזואלי דולג (מודל ראייה לא זמין), לא עבר")
+                    mark("critic", "working",
+                         "מבקר דולג (מודל ראייה לא זמין), לא עבר")
                     record_error(f"manager-app/{slug}", "visual-qa",
                                  f"visual QA skipped: {e}"[:200],
                                  "vision model 503/unavailable after retry",
@@ -2031,6 +1889,11 @@ def main():
                 visual_verdict = {"skipped": "screenshot capture failed"}
             if not problems:
                 break
+            if visual_repairs > 1:
+                # Critic already got its one focused repair and still
+                # fails the result: visible stop, no more rounds.
+                print("critic failed after its one repair; stopping")
+                break
             if not app_files and not empty_retry_used:
                 # Attempt produced nothing (model length limit while
                 # reading context, run 52588512246): one free retry,
@@ -2039,7 +1902,7 @@ def main():
                 print("opencode produced no files; free retry")
                 continue
             defect_history.append(problems[0][:160])
-            mark("tester", "failed", "; ".join(problems)[:80])
+            mark("critic", "failed", "; ".join(problems)[:80])
             mark("lead", "working", f"תיקון {attempt + 1}")
         if problems:
             record_error(f"manager-app/{slug}", "qa",
@@ -2049,11 +1912,7 @@ def main():
                          "identity + mechanical QA gate before publish")
             raise RuntimeError("QA gate failed after repairs: " + "; ".join(problems))
         mark("lead", "done", "בנוי")
-        mark("tester", "done",
-             "מכני עבר, ויזואלי דולג (לא עבר)" if visual_skipped else
-             f"מכני + ויזואלי עברו (ציון {visual_verdict.get('score', '?')}/10)")
-
-        # Critic merged into the visual judge (one request, not two).
+        # The critic is the visual judge above the mechanical gates.
         critic_skipped = visual_skipped
         if visual_skipped:
             critique = ("SKIPPED (visual judge/critic unavailable). "
@@ -2081,7 +1940,7 @@ def main():
              "existing_app": bool(existing_html), "critic_skipped": critic_skipped,
              "visual_qa": visual_verdict, "visual_skipped": visual_skipped,
              "visual_repairs": visual_repairs, "locked_ids": locked_ids,
-             "mockup_reference": True, "builder_opencode": True,
+             "mockup_reference": False, "builder_opencode": True,
              "opencode": oc_stats_all,
              "files": sorted(app_files), "project_type": plan["project_type"], "skills": skill_names,
              "agent_results": results, "requests": REQUESTS["count"],
