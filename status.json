@@ -1,8 +1,8 @@
 {
- "updated": "2026-12-31 00:00 UTC",
+ "updated": "2026-12-31 00:04 UTC",
  "issue": 9,
  "task": "A rc car game. Open world and alot of cars. 2d but aa graphics",
- "requests": 4,
+ "requests": 20,
  "model": {
   "primary": "nvidia/nemotron-3-ultra-550b-a55b",
   "fallback": "nvidia/nemotron-3.5-super-vl-120b-a12b",
@@ -21,7 +21,7 @@
   "tokens_available": 2.0,
   "admitted": 4,
   "total_wait_s": 0.0,
-  "observed_rpm": 0,
+  "observed_rpm": 16,
   "peak_rpm": 4
  },
  "agents": {
@@ -38,8 +38,8 @@
    "note": "OpenCode בונה"
   },
   "tester": {
-   "state": "idle",
-   "note": ""
+   "state": "working",
+   "note": "בדיקה 1 מכנית, אז ויזואלית"
   },
   "critic": {
    "state": "idle",
