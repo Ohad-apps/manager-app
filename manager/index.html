@@ -3,78 +3,83 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>המשרד של אוהד</title>
+<title>המפעל של אוהד</title>
 <style>
-:root{--ink:#1c2420;--paper:#f7f5ef;--sage:#5f7a63;--line:#ddd8ca;--card:#fffdf7;--bad:#b3402e;--ok:#3d7a4a}
-*{box-sizing:border-box}body{margin:0;font-family:-apple-system,"Segoe UI",Arial,sans-serif;background:var(--paper);color:var(--ink)}
-header{padding:20px 16px 4px;max-width:860px;margin:auto;display:flex;justify-content:space-between;align-items:center}
-h1{margin:0;font-size:26px}header a{color:var(--sage);font-weight:700;text-decoration:none}
-main{max-width:860px;margin:auto;padding:12px 16px 60px;display:grid;gap:14px}
-section{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:16px}
-h2{margin:0 0 10px;font-size:18px}
-.office{width:100%;height:auto;display:block}
-.agent .body{transition:opacity .3s}.agent.idle{opacity:.45}
-.agent.working .head{animation:bob .7s infinite alternate ease-in-out}
-.agent.working .arm{animation:type .35s infinite alternate ease-in-out}
-.agent.done .badge{fill:var(--ok)}.agent.failed .badge{fill:var(--bad)}
-.badge{fill:#b9b2a0}
-@keyframes bob{from{transform:translateY(0)}to{transform:translateY(-3px)}}
-@keyframes type{from{transform:rotate(-4deg)}to{transform:rotate(5deg)}}
-.statusline{display:grid;gap:6px;margin-top:8px;font-size:14px}
-.st{display:flex;justify-content:space-between;border-top:1px solid var(--line);padding:6px 0}
-.pill{border-radius:999px;padding:1px 10px;font-size:12px;font-weight:700;border:1px solid var(--line)}
-.pill.working{background:#fdf3d8}.pill.done{background:#e2f0e4}.pill.failed{background:#f7e0da}
-label{font-size:14px;font-weight:700;display:block;margin:12px 0 5px}
-textarea,input,select{width:100%;padding:12px;border:1px solid var(--line);border-radius:12px;font:inherit;background:#fff}
-textarea{min-height:110px}
-button{background:var(--sage);color:#fff;border:0;border-radius:999px;padding:13px 20px;font:inherit;font-weight:800;width:100%;margin-top:14px}
-button.alt{background:transparent;color:var(--sage);border:1.5px solid var(--sage)}
-.note{font-size:13px;color:#5a655e;line-height:1.55}
-#feed{display:grid;gap:8px;margin-top:12px}
-.msg{border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:#fff;line-height:1.5;white-space:pre-wrap}
-.msg b{color:var(--sage)}.msg.err{border-color:var(--bad);color:var(--bad)}
-.repo{border-top:1px solid var(--line);padding:10px 0}
-.repo .links{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
-.repo a{text-decoration:none;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:5px 11px;font-size:13px;font-weight:600}
-table{width:100%;border-collapse:collapse;font-size:13px}td,th{border-top:1px solid var(--line);padding:7px 4px;text-align:right;vertical-align:top}
-.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
-.seg button{margin:0;background:#fff;color:var(--ink);border:1.5px solid var(--line);border-radius:14px;padding:12px 8px;font-size:15px}
+:root{--ink:#191d1a;--mut:#6b7268;--line:#e3e0d5;--sage:#4f6b54;--bad:#b3402e;--ok:#3d7a4a;--soft:#f4f2ea}
+*{box-sizing:border-box}html{scroll-behavior:smooth}
+body{margin:0;font-family:-apple-system,"Segoe UI",Arial,sans-serif;background:#fffdf8;color:var(--ink);overflow-x:hidden}
+header{max-width:720px;margin:auto;padding:22px 18px 0;display:flex;justify-content:space-between;align-items:baseline}
+h1{margin:0;font-size:30px;letter-spacing:-.5px}
+header a{color:var(--sage);font-weight:700;text-decoration:none;font-size:15px}
+nav{max-width:720px;margin:auto;padding:14px 18px 0;display:flex;gap:22px;border-bottom:1px solid var(--line)}
+nav a{color:var(--mut);text-decoration:none;font-weight:700;padding-bottom:10px}
+nav a:first-child{color:var(--ink);border-bottom:3px solid var(--sage)}
+main{max-width:720px;margin:auto;padding:8px 18px 70px}
+section{padding:22px 0 6px}
+h2{margin:0 0 12px;font-size:20px}
+.mode{font-size:13px;font-weight:800;color:var(--sage);border:1.5px solid var(--sage);border-radius:999px;padding:2px 11px;vertical-align:3px;margin-inline-start:8px}
+.note{font-size:13.5px;color:var(--mut);line-height:1.55}
+.chat-log{display:grid;gap:10px;max-height:52dvh;overflow:auto;padding:6px 0 14px}
+.chat-msg{max-width:88%;line-height:1.55;white-space:pre-wrap;word-break:break-word;padding:10px 14px;border-radius:18px;background:var(--soft)}
+.chat-msg.me{justify-self:start;background:#e7eee4}
+.chat-msg.agent{justify-self:end}
+.chat-msg b{display:block;font-size:12px;color:var(--sage);margin-bottom:2px}
+.chat-row{display:flex;gap:8px;align-items:stretch}
+textarea,input,select{width:100%;padding:12px;border:1.5px solid var(--line);border-radius:14px;font:inherit;background:#fff;min-width:0}
+.chat-row textarea{flex:1;min-height:54px;resize:vertical}
+button{font:inherit;font-weight:800;border:0;border-radius:999px;padding:13px 20px;background:var(--sage);color:#fff;cursor:pointer}
+button.alt{background:#fff;color:var(--sage);border:1.5px solid var(--sage)}
+button:disabled{opacity:.4}
+.chat-row button{padding:0 22px}
+.big{width:100%;font-size:18px;padding:16px;margin-top:12px}
+.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:10px}
+.btnrow button{width:100%}
+.linkbtn{background:none;color:var(--mut);padding:8px 4px;font-size:14px}
+label{font-size:14px;font-weight:700;display:block;margin:14px 0 5px}
+#chat-draft-box{border-top:2px solid var(--sage);margin-top:20px;padding-top:6px}
+#chat-draft-preview{min-height:150px;font-size:13px}
+.st{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:15px}
+.st .who{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pill{flex:none;font-size:12.5px;font-weight:800}
+.pill.working{color:#9a7414}.pill.done{color:var(--ok)}.pill.failed{color:var(--bad)}.pill.idle{color:var(--mut)}
+#chat-live{white-space:pre-wrap;word-break:break-word;line-height:1.55;background:var(--soft);border-radius:14px;padding:12px 14px;font-size:14.5px}
+.repo{display:flex;justify-content:space-between;align-items:baseline;gap:12px;padding:11px 0;border-top:1px solid var(--line)}
+.repo b{font-size:16px}.repo .he{color:var(--mut);font-size:13.5px}
+.repo .links{flex:none;display:flex;gap:14px}
+.repo a{color:var(--sage);font-weight:700;text-decoration:none;font-size:14.5px}
+details{border-top:1px solid var(--line);padding:14px 0}
+summary{font-weight:800;cursor:pointer;font-size:16px}
+.seg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.seg button{background:#fff;color:var(--ink);border:1.5px solid var(--line)}
 .seg button.on{background:var(--sage);color:#fff;border-color:var(--sage)}
-.hint{font-size:13px;margin-top:6px;min-height:18px;color:#5a655e}
-.hint.ok{color:var(--ok);font-weight:700}.hint.bad{color:var(--bad);font-weight:700}
-
-.chat-log{display:grid;gap:8px;max-height:46dvh;overflow:auto;margin:10px 0}
-.chat-msg{border:1px solid var(--line);border-radius:14px;padding:9px 12px;background:#fff;line-height:1.55;white-space:pre-wrap;word-break:break-word}
-.chat-msg.me{background:#eef3ec}.chat-msg b{color:var(--sage)}
-.chat-row{display:flex;gap:8px}.chat-row textarea{min-height:52px;flex:1;min-width:0}
-.chat-row button{width:auto;margin:0;padding:0 20px}
-.btnrow{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.btnrow button{margin-top:10px}
-button:disabled{opacity:.45}
-.badge-plan{display:inline-block;background:#fdf3d8;border:1px solid var(--line);border-radius:999px;padding:2px 12px;font-size:13px;font-weight:800}
-#chat-live{white-space:pre-wrap;word-break:break-word}
-details{margin-top:12px}summary{font-weight:800;cursor:pointer}
+.hint{font-size:13px;margin-top:6px;color:var(--mut)}.hint.ok{color:var(--ok);font-weight:700}.hint.bad{color:var(--bad);font-weight:700}
+#feed{display:grid;gap:8px;margin-top:12px}
+.msg{line-height:1.5;white-space:pre-wrap;background:var(--soft);border-radius:14px;padding:10px 14px}
+.msg.err{color:var(--bad)}
+table{width:100%;border-collapse:collapse;font-size:12.5px}td,th{border-top:1px solid var(--line);padding:6px 4px;text-align:right;vertical-align:top}
 </style>
 </head>
 <body>
-<header><h1>המשרד של אוהד</h1><a href="../">לגלריה</a></header>
+<header><h1>המפעל</h1><a href="../">גלריה</a></header>
+<nav><a href="#chat">צ׳אט</a><a href="#live">בנייה חיה</a><a href="#projects">פרויקטים</a></nav>
 <main>
-<section id="chat-section">
-<h2>צ׳אט עם הסוכן <span class="badge-plan">מצב תכנון</span></h2>
-<p class="note">מדברים, מתכננים, ורק כפתור ״נסח issue״ + אישור מפורש מפעילים בנייה. במצב תכנון שום דבר לא רץ ולא שורף מכסת בנייה.</p>
+
+<section id="chat">
+<h2>צ׳אט עם הסוכן<span class="mode">מצב תכנון</span></h2>
 <div class="chat-log" id="chat-log"></div>
 <div class="chat-row">
-<textarea id="chat-input" placeholder="מה בא לך לבנות? או: מה קורה עכשיו?"></textarea>
+<textarea id="chat-input" placeholder="מה בא לך לבנות?"></textarea>
 <button id="chat-send">שלח</button>
 </div>
+<button class="big" id="chat-draft-btn">נסח issue</button>
 <div class="btnrow">
-<button id="chat-draft-btn">נסח issue</button>
 <button class="alt" id="chat-status-btn">מה קורה עכשיו?</button>
+<button class="alt" id="chat-followup">issue המשך</button>
 </div>
-<button class="alt" id="chat-clear">נקה שיחה</button>
+<button class="linkbtn" id="chat-clear">נקה שיחה</button>
 
 <div id="chat-draft-box" hidden>
-<h2 style="margin-top:18px">טיוטת issue — ערוך ואשר</h2>
+<h2>טיוטה — ערוך ואשר</h2>
 <label>כותרת</label><input id="chat-draft-title">
 <label>סוג</label>
 <select id="chat-draft-type"><option value="web">אתר / אפליקציית ווב</option><option value="game-web">משחק דפדפן</option><option value="android-apk">APK לאנדרואיד (רק אם בחרת במפורש)</option></select>
@@ -83,63 +88,46 @@ details{margin-top:12px}summary{font-weight:800;cursor:pointer}
 <label>שם הריפו</label><input id="chat-draft-repo" dir="ltr" placeholder="my-new-app" autocomplete="off" autocapitalize="none" spellcheck="false">
 <label>הבקשה</label><textarea id="chat-draft-request"></textarea>
 <label>תוכנית</label><textarea id="chat-draft-plan" placeholder="מוצר, עיצוב, בדיקות קבלה…"></textarea>
-<label>תצוגה מקדימה של ה־issue</label><textarea id="chat-draft-preview" readonly dir="auto"></textarea>
-<div class="btnrow">
-<button id="chat-approve">אשר ופתח issue — הפעל בנייה</button>
-<button class="alt" id="chat-manual">פתח ידנית ב־GitHub</button>
+<label>תצוגה מקדימה</label><textarea id="chat-draft-preview" readonly dir="auto"></textarea>
+<button class="big" id="chat-approve">אשר ופתח issue — הפעל בנייה</button>
+<button class="alt big" id="chat-manual">פתח ידנית ב־GitHub</button>
+<p class="note">רק אישור מפורש מפעיל בנייה. PDF/תמונות מצרפים בתוך ה־issue עצמו.</p>
 </div>
-<p class="note">עם טוקן GitHub האישור פותח issue כ־ohadiyy ומפעיל. בלי טוקן נפתח issue מוכן ואתה שולח אותו ידנית. PDF/תמונות מצרפים בתוך ה־issue עצמו.</p>
-</div>
+</section>
 
-<h2 style="margin-top:18px">לייב</h2>
-<div class="msg" id="chat-live">טוען…</div>
+<section id="live">
+<h2>בנייה חיה</h2>
+<div id="statusline">טוען…</div>
+<div id="chat-live" style="margin-top:14px">טוען…</div>
 <div class="btnrow">
 <button class="alt" id="chat-stop" disabled>עצור ריצה</button>
 <button class="alt" id="chat-rerun" disabled>הרץ מחדש מההתחלה</button>
 </div>
-<button class="alt" id="chat-followup">issue המשך / תיקון עם הקשר</button>
-<p class="note">״הרץ מחדש״ הוא rerun של GitHub מההתחלה, לא המשך מאמצע. להמשך עם שינוי — issue המשך.</p>
+</section>
+
+<section id="projects">
+<h2>פרויקטים</h2>
+<div id="repos">טוען…</div>
+</section>
 
 <details>
-<summary>מפתחות BYOK — הקמה חד־פעמית</summary>
-<p class="note">האתר סטטי. אין שום מפתח בקוד או בריפו. המפתחות נשמרים <b>רק ב־localStorage של הדפדפן הזה</b>, נשלחים רק ל־NVIDIA / api.github.com, ולעולם לא ללוג, לקומיט או ל־issue. מחק אותם בכל רגע מהכפתור למטה.</p>
-<p class="note"><b>1. NVIDIA:</b> הדבק את המפתח שלך (nvapi-…). הצ׳אט רץ על Nemotron 3 Ultra עם חשיבה גבוהה; אם נכשל, מעבר גלוי ל־Nemotron 3.5 Super.</p>
+<summary>מפתחות</summary>
+<p class="note">נשמרים רק בדפדפן הזה (localStorage), נשלחים רק ל־NVIDIA / api.github.com. לא בקוד, לא בריפו, לא ב־issue.</p>
 <label>מפתח NVIDIA</label><input type="password" id="chat-nvidia-key" placeholder="nvapi-…" autocomplete="off">
-<p class="note"><b>2. GitHub (אופציונלי אבל מומלץ):</b> <a href="https://github.com/settings/personal-access-tokens/new">צור טוקן fine-grained</a> — resource owner: <b>Ohad-apps</b>, גישה לריפו <b>manager-app בלבד</b>, הרשאות: <b>Issues: read-write</b> ו־<b>Actions: read-write</b>, תפוגה קצרה. זה הכול: הוא לא יכול לגעת בקוד, בסיקרטים או בריפואים אחרים. בלי טוקן עדיין מתכננים ומנסחים, ופותחים issue ידנית.</p>
-<label>טוקן GitHub</label><input type="password" id="chat-github-token" placeholder="github_pat_…" autocomplete="off">
+<label>טוקן GitHub (אופציונלי)</label><input type="password" id="chat-github-token" placeholder="github_pat_…" autocomplete="off">
+<p class="note">טוקן fine-grained: owner <b>Ohad-apps</b>, ריפו <b>manager-app בלבד</b>, Issues + Actions read-write, תפוגה קצרה. <a href="https://github.com/settings/personal-access-tokens/new">יצירת טוקן</a></p>
 <div class="btnrow">
-<button id="chat-save-keys">שמור בדפדפן הזה</button>
+<button id="chat-save-keys">שמור בדפדפן</button>
 <button class="alt" id="chat-delete-keys">מחק מפתחות</button>
 </div>
 <p class="note" id="chat-key-state"></p>
 </details>
-</section>
 
-<section>
-<h2>הצוות</h2>
-<svg class="office" viewBox="0 0 720 340" role="img" aria-label="משרד דו מימדי">
-<rect x="0" y="0" width="720" height="340" rx="18" fill="#efe9da"/>
-<rect x="0" y="252" width="720" height="88" fill="#e2d8c2"/>
-<rect x="36" y="34" width="150" height="96" rx="8" fill="#fdfbf4" stroke="#d8d0ba"/>
-<text x="111" y="76" text-anchor="middle" font-size="15" fill="#5f7a63" font-weight="700">לוח משימות</text>
-<text x="111" y="100" text-anchor="middle" font-size="12" fill="#8a8474" id="board-task">אין משימה פעילה</text>
-<g id="boss">
-<circle cx="620" cy="120" r="30" fill="#f2c79b"/><path d="M588 112a32 32 0 0 1 64 0z" fill="#3a332a"/>
-<rect x="586" y="150" width="68" height="62" rx="14" fill="#1c2420"/>
-<rect x="540" y="206" width="160" height="16" rx="5" fill="#8a6f4d"/><rect x="556" y="222" width="12" height="42" fill="#8a6f4d"/><rect x="672" y="222" width="12" height="42" fill="#8a6f4d"/>
-<text x="620" y="292" text-anchor="middle" font-size="16" font-weight="800" fill="#1c2420">אוהד, הבוס</text>
-</g>
-<g id="agents"></g>
-</svg>
-<div class="statusline" id="statusline">טוען סטטוס…</div>
-<p class="note">הסטטוס מתעדכן מהפייפליין בכל שלב. רק מי שעובד באמת מופיע כעובד.</p>
-</section>
-
-<section>
-<h2>בקשה חדשה לצוות</h2>
+<details>
+<summary>בקשה מהירה בלי צ׳אט</summary>
 <label>סוג</label>
 <select id="type"><option value="website">אתר</option><option value="web game">משחק דפדפן</option><option value="app idea">רעיון לאפליקציה</option><option value="fix">תיקון</option></select>
-<label>איפה הצוות יעבוד?</label>
+<label>יעד</label>
 <div class="seg" role="group" aria-label="בחירת ריפו">
 <button type="button" id="dest-new" class="on">ריפו חדש</button>
 <button type="button" id="dest-existing">ריפו קיים</button>
@@ -147,50 +135,33 @@ details{margin-top:12px}summary{font-weight:800;cursor:pointer}
 <div id="new-repo-box">
 <label>שם הריפו החדש</label>
 <input id="new-repo" dir="ltr" placeholder="my-new-app" autocomplete="off" autocapitalize="none" spellcheck="false">
-<div class="hint" id="new-repo-hint">הצוות ייצור את Ohad-apps/&lt;השם שתבחר&gt; עם Pages.</div>
+<div class="hint" id="new-repo-hint">ייווצר Ohad-apps/&lt;השם שתבחר&gt; עם Pages.</div>
 </div>
 <div id="existing-repo-box" hidden>
-<label>ריפו קיים שהצוות יעבוד עליו</label>
+<label>ריפו קיים</label>
 <select id="existing-repo" dir="ltr"></select>
-<div class="hint">הסוכנים יתמקדו בריפו הזה ויעבדו עליו. אם כבר יש בו אתר, זו תהיה עדכון/תיקון שלו, לא כפילות.</div>
+<div class="hint">עבודה בשורש הריפו. אם יש בו אתר — עדכון שלו.</div>
 </div>
 <label>מה לבנות?</label>
-<textarea id="prompt" placeholder="לדוגמה: אתר בעברית שמתכנן סוף שבוע בתל אביב, עם תקציב וקישורים"></textarea>
-<p class="note"><b>יש PDF או תמונות?</b> צרף אותם במסך ה־Issue של GitHub שייפתח (גרור או הדבק לתוך תיבת הטקסט). הצוות מוריד אותם משם, קורא את ה־PDF, מסתכל בתמונות, ומסכם הכול לתוך המפרט.</p>
-<button id="submit">שלח לצוות דרך GitHub</button>
-<p class="note">השליחה פותחת Issue מוכן בריפו ואתה שולח אותו מהחשבון שלך. זה שער האבטחה: הפייפליין רץ רק על בקשות של ohadiyy.</p>
-<button class="alt" id="ask">שאל את הצוות כאן</button>
+<textarea id="prompt" placeholder="לדוגמה: אתר בעברית שמתכנן סוף שבוע בתל אביב"></textarea>
+<button class="big" id="submit">שלח דרך GitHub</button>
+<button class="alt big" id="ask">שאל כאן</button>
 <div id="feed"></div>
-</section>
-
-<section>
-<h2>הקמה חד־פעמית: טוקן ליצירת ריפואים</h2>
-<p class="note">הצוות עובד או על ריפו חדש בשם שאתה בוחר, או על ריפו קיים שתבחר. בשביל זה צריך פעם אחת טוקן:</p>
-<p class="note">1. <a href="https://github.com/settings/personal-access-tokens/new">צור טוקן fine-grained</a>: resource owner <b>Ohad-apps</b>, כל הריפואים כולל עתידיים, הרשאות Administration / Contents / Workflows / Pages במצב read-write, תפוגה קצרה.</p>
-<p class="note">2. הוסף אותו כסיקרט בשם <b>MANAGER_GITHUB_TOKEN</b> ב<a href="https://github.com/Ohad-apps/manager-app/settings/secrets/actions">הגדרות הסיקרטים של הריפו</a>.</p>
-<p class="note">הטוקן קיים רק במשימת הפרסום. המודל לא רואה אותו, והקוד שהוא מייצר לא רץ איתו. בלי הטוקן הבנייה עוצרת מיד ומסבירה, בלי לבזבז מכסה.</p>
-</section>
-
-<section>
-<h2>מפתח BYOK</h2>
-<label>מפתח NVIDIA (נשמר רק בדפדפן הזה)</label>
+<label>מפתח NVIDIA לשאלה כאן</label>
 <input type="password" id="key" placeholder="nvapi-…" autocomplete="off">
 <label>מודל</label>
 <input id="model" value="nvidia/nemotron-3.5-super-vl-120b-a12b" dir="ltr">
-<p class="note">המפתח לא נשלח לריפו ולא נשמר בשרת. הוא משמש רק לשיחה כאן, אם הדפדפן מרשה קריאה ישירה ל־NVIDIA.</p>
-</section>
+</details>
 
-<section>
-<h2>כל אפשרויות GitHub</h2>
-<div id="repos">טוען…</div>
-</section>
-
-<section>
-<h2>מרשם שגיאות</h2>
+<details>
+<summary>הקמה ומרשם</summary>
+<p class="note">טוקן יצירת ריפואים: סיקרט <b>MANAGER_GITHUB_TOKEN</b> ב<a href="https://github.com/Ohad-apps/manager-app/settings/secrets/actions">הגדרות הריפו</a>. קיים רק במשימת הפרסום; המודל לא רואה אותו.</p>
+<h2 style="margin-top:18px">שגיאות</h2>
 <div id="errors">טוען…</div>
-<h2 style="margin-top:18px">לקחים</h2>
+<h2 style="margin-top:18px">לקחים (רשומה היסטורית)</h2>
 <div id="lessons" class="note">טוען…</div>
-</section>
+</details>
+
 </main>
 <script src="manager.js"></script>
 <script src="chat-core.js"></script>
