@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>צ׳אט · המפעל של אוהד</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="page" id="page-chat">
+  <div class="page-head">
+    <div><h1>צ׳אט</h1><div class="sub">מתכננים יחד, בונים רק באישור</div></div>
+    <span class="mode">מצב תכנון</span>
+  </div>
+  <div class="chat-log" id="chat-log"></div>
+  <div class="composer">
+    <textarea id="chat-input" placeholder="מה בא לך לבנות?" rows="1"></textarea>
+    <button id="chat-send" aria-label="שלח">↑</button>
+  </div>
+  <div class="chat-actions">
+    <button class="big" id="chat-draft-btn">נסח issue</button>
+    <button id="chat-status-btn">מה קורה?</button>
+    <button id="chat-followup">המשך</button>
+  </div>
+  <button class="linkbtn" id="chat-clear">נקה שיחה</button>
+
+  <div class="card" id="chat-draft-box" hidden>
+    <h2>טיוטה</h2>
+    <label>כותרת</label><input id="chat-draft-title">
+    <label>סוג</label>
+    <select id="chat-draft-type"><option value="web">אתר / אפליקציית ווב</option><option value="game-web">משחק דפדפן</option><option value="android-apk">APK לאנדרואיד (רק אם בחרת במפורש)</option></select>
+    <label>יעד</label>
+    <select id="chat-draft-dest"><option value="new">ריפו חדש בשם שאבחר</option><option value="existing">ריפו קיים (עבודה בשורש שלו)</option></select>
+    <label>שם הריפו</label><input id="chat-draft-repo" dir="ltr" placeholder="my-new-app" autocomplete="off" autocapitalize="none" spellcheck="false">
+    <label>הבקשה</label><textarea id="chat-draft-request"></textarea>
+    <label>תוכנית</label><textarea id="chat-draft-plan" placeholder="מוצר, עיצוב, בדיקות קבלה…"></textarea>
+    <label>תצוגה מקדימה</label><textarea id="chat-draft-preview" readonly dir="auto"></textarea>
+    <button class="big" id="chat-approve">אשר ופתח issue</button>
+    <button class="big alt" id="chat-manual">פתח ידנית ב־GitHub</button>
+    <p class="note">רק אישור מפורש מפעיל בנייה. PDF/תמונות מצרפים בתוך ה־issue עצמו.</p>
+  </div>
+</div>
+<div class="tabbar"><nav><a href="chat.html" class=on><svg viewBox="0 0 24 24"><path d="M21 11.5a8.5 8.5 0 0 1-12.4 7.5L3 21l2-5.6A8.5 8.5 0 1 1 21 11.5z"/></svg>צ׳אט</a><a href="live.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1"/></svg>בנייה</a><a href="projects.html"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="3" width="8" height="8" rx="2"/><rect x="3" y="13" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/></svg>פרויקטים</a><a href="settings.html"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2"/><path d="M19 12a7 7 0 0 0-.1-1.2l2-1.6-2-3.4-2.4 1a7 7 0 0 0-2-1.2L14 3h-4l-.5 2.6a7 7 0 0 0-2 1.2l-2.4-1-2 3.4 2 1.6A7 7 0 0 0 5 12c0 .4 0 .8.1 1.2l-2 1.6 2 3.4 2.4-1a7 7 0 0 0 2 1.2L10 21h4l.5-2.6a7 7 0 0 0 2-1.2l2.4 1 2-3.4-2-1.6c.1-.4.1-.8.1-1.2z"/></svg>הגדרות</a></nav></div>
+<script src="chat-core.js"></script>
+<script src="chat.js"></script>
+</body>
+</html>
