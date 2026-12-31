@@ -18,7 +18,7 @@
   "limit_rpm": 40,
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
-  "tokens_available": 0.93,
+  "tokens_available": 1.66,
   "admitted": 5,
   "total_wait_s": 1.5,
   "observed_rpm": 22,
@@ -30,8 +30,8 @@
    "note": "בנוי"
   },
   "critic": {
-   "state": "working",
-   "note": "מבקר דולג (מודל ראייה לא זמין), לא עבר"
+   "state": "failed",
+   "note": "דולג עם השופט הוויזואלי"
   }
  }
 }
