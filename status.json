@@ -27,7 +27,7 @@
  "agents": {
   "lead": {
    "state": "working",
-   "note": "OpenCode בונה"
+   "note": "תיקון 1"
   },
   "critic": {
    "state": "failed",
