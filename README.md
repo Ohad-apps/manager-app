@@ -4,6 +4,31 @@
 - **Manager (iPhone-first):** https://ohad-apps.github.io/manager-app/manager/
 - **Repo:** https://github.com/Ohad-apps/manager-app
 
+## Current architecture (owner, 2026-12-31): builder + critic only
+
+Planning happens in the chat with Ohad. The drafted `[manager]` issue
+IS the plan/spec. Inside the repo run there are exactly two agents:
+
+1. **Builder** — one OpenCode builder, Nemotron 3 Ultra, high
+   thinking, isolated workspace, no GitHub token. It reads
+   `context/issue.md` + spec/plan/skills and writes
+   `index.html + style.css + app.js` (APK only on explicit
+   `Type: android-apk`).
+2. **Critic** — mechanical gates first (ids, functions, syntax,
+   runtime, interaction, layout), then the vision critic screenshots
+   the result and judges it against the issue plan. One focused
+   repair if the critic fails it. Judge 503 = publish marked
+   unjudged (owner policy), never called a pass.
+
+No internal planner/researcher/designer/tester agents, no mockup, no
+builder packet, and **no lessons injected into the builder**
+(`registry/` is a historical record only). Routing is deterministic
+from the issue `Type:` line; rust/godot/unknown stop visibly as a
+stub, never silently built as web. Ultra falls back VISIBLY to
+Nemotron 3.5 Super on model failure only. The sections below are
+history; where they describe the old multi-agent pipeline, this
+section supersedes them.
+
 Ohad is the boss. He writes a request in the manager office, submits it as a
 GitHub issue from his own account, and a team of NVIDIA-model agents builds it:
 researcher (spec) and designer (static HTML/CSS mockup) in parallel, one lead
@@ -98,7 +123,7 @@ reported as skipped, never as passed.
 - Genre skill library (`skills/`): instruction/example packs loaded
   selectively per request type (canvas-simulation, game, dashboard,
   form-tool, + hebrew-rtl for Hebrew) into designer/builder prompts
-  with registry lessons. Never the whole library.
+  Never the whole library.
 - Visual judge skipped (NVIDIA 503) = publish anyway, marked unjudged
   in gallery (`visual_judge: skipped-503-unjudged`), status and issue
   comment (owner policy 2026-12-29 evening). Mechanical gates still
@@ -146,16 +171,17 @@ Security boundaries:
 This repo holds only the platform: manager, gallery, registry, pipeline.
 Generated apps do **not** pile up here; each lives in its own repo
 (new, or the existing repo Ohad pointed the team at). Builder
-context is scoped to spec + relevant lessons + target app only, never the
+context is scoped to spec + plan + packet + genre skills + target app
+only, never the
 whole repo, so a growing gallery does not degrade build quality. Complex or
 large projects (CAD-scale, APK, Godot/Unity) also get their own repo; the
 manager links to them and the gallery indexes both kinds.
 
 - `index.html` + `projects.json` — gallery
-- `manager/` — 2D office manager app
+- `manager/` — chat-first office: planning chat, live build, projects
 - `status.json` — live per-agent status, republished by the pipeline
 - `registry/errors.json` — every fixed error, counted, with the check added
-- `registry/lessons.md` — lessons loaded into builder context when relevant
+- `registry/lessons.md` — historical record only; NOT injected into any builder prompt (owner decision 2026-12-31)
 - `scripts/destination.py` — destination block parsing/validation
 - `scripts/attachments.py` — vision intake: download, PDF text, image downscale
 - `scripts/build.py` — model job (no publish token)
@@ -255,7 +281,7 @@ after the bus game shipped with overlapping panels): model options send
 thinking cannot eat the whole step), `reasoning_content` interleaved;
 reasoning events are logged (bounded preview) and count as alive for the
 silence watchdog. Researcher/designer packets, mockup, skills
-and lessons are seeded read-only under `context/`. Mechanical gates,
+are seeded read-only under `context/`. Mechanical gates,
 interaction screenshots, visual judge and the separate publish job are
 unchanged; a skipped judge publishes marked unjudged (owner policy).
 
