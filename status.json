@@ -18,7 +18,7 @@
   "limit_rpm": 40,
   "bucket_capacity": 2.0,
   "refill_per_minute": 38.0,
-  "tokens_available": 0.24,
+  "tokens_available": 0.94,
   "admitted": 8,
   "total_wait_s": 1.8,
   "observed_rpm": 20,
@@ -34,8 +34,8 @@
    "note": "מוקאפ מוכן ומצולם"
   },
   "lead": {
-   "state": "working",
-   "note": "OpenCode בונה"
+   "state": "done",
+   "note": "בנוי"
   },
   "tester": {
    "state": "working",
