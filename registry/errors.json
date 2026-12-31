@@ -670,6 +670,17 @@
    "check": "test_pipeline builder+critic-only assertions (AGENTS, no planner/researcher/designer labels, issue_plan_spec routing incl. rust stub + explicit APK)",
    "count": 1,
    "date": "2026-12-31"
+  },
+  {
+   "id": "E-062",
+   "project": "manager-app/landingpage",
+   "category": "visual-qa",
+   "error": "visual QA skipped: visual judge failed on all models/variants nvidia/nemotron-3.5-super-vl-120b-a12b 720px/q72=33766B, nvidia/nemotron-3.5-super-vl-120b-a12b 480px/q58=23285B, nvidia/nemotron-3.5-supe",
+   "cause": "vision model 503/unavailable after retry",
+   "fix": "reported skipped in status/meta, not passed",
+   "check": "visual-skipped flag; screenshots in artifacts",
+   "count": 1,
+   "date": "2026-12-31"
   }
  ]
 }
