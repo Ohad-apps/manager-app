@@ -436,3 +436,32 @@ finally:
     build._call_model_once, build.record_error = _real_once, _real_record
     build.MODEL_FALLBACK.update({"active": False, "events": []})
 print("ultra primary + visible super fallback tests OK")
+
+# No lessons for the builder (owner 2026-12-31): registry is a record
+# only; nothing from it may enter a builder prompt/context.
+_src = (build.ROOT / "scripts" / "build.py").read_text()
+assert "def lessons" not in _src
+assert "lessons()" not in _src
+assert "context/lessons.md" not in _src
+assert "Lessons:" not in _src
+assert not hasattr(build, "lessons")
+print("no-lessons-injection tests OK")
+
+# Builder + critic only (owner 2026-12-31): no internal planner/
+# researcher/designer/tester agents; plan/spec from the issue itself.
+assert build.AGENTS == ["lead", "critic"]
+for _gone in ('label="planner"', 'label="researcher"', 'label="designer"',
+              'mark("researcher"', 'mark("designer"', 'mark("tester"',
+              "context/packet.md", "context/mockup.html"):
+    assert _gone not in _src, _gone
+_plan, _spec = build.issue_plan_spec(
+    "[manager] משחק מכוניות", "Type: game-web\n- המכונית זזה עם החצים\n- יש ניקוד",
+    "game-web", "משחק מכוניות")
+assert _plan["project_type"] == "game-web"
+assert _spec["language"] == "he"
+assert any("חצים" in t for t in _spec["acceptance_tests"])
+_plan2, _ = build.issue_plan_spec("[manager] rust game", "", None, "rust game")
+assert _plan2["project_type"] == "rust"  # stub, never silently web
+_plan3, _ = build.issue_plan_spec("[manager] אתר", "Type: android-apk", "android-apk", "אתר")
+assert _plan3["project_type"] == "android-apk"
+print("builder+critic-only tests OK")
