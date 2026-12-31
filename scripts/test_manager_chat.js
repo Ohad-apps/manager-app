@@ -53,7 +53,7 @@ const s = C.summarizeLive(
     agents: { lead: { state: "done", note: "בנוי" }, critic: { state: "failed", note: "שופט דולג (503)" } } },
   { id: 99, status: "completed", conclusion: "success", created_at: "2026-12-30T18:00:00Z", html_url: "u" },
   { number: 9, title: "[manager] שלי", html_url: "i" }, Date.parse("2026-12-30T18:10:00Z"));
-assert(s.includes("Issue #9") && s.includes("בונה ראשי: סיים") && s.includes("skipped-503-unjudged"));
+assert(s.includes("Issue #9") && s.includes("בונה: סיים") && s.includes("skipped-503-unjudged"));
 assert(s.includes("status.json עדיין מדבר על issue #8"));
 assert(C.summarizeLive(null, null, null).includes("אין status.json"));
 
