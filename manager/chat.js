@@ -30,6 +30,7 @@
 
   function saveHistory() { localStorage.setItem(LS.history, JSON.stringify(history.slice(-40))); }
   function renderChat() {
+    if (!$("chat-log")) return; // history still saved; chat.html renders it
     $("chat-log").innerHTML = history.map(m =>
       `<div class="chat-msg ${m.role === "user" ? "me" : "agent"}"><b>${m.role === "user" ? "אוהד" : "סוכן"}</b><div>${esc(m.content)}</div></div>`
     ).join("") || `<p class="note">מצב תכנון: ספר מה בא לך לבנות. אני אשאל שאלות קצרות, נבנה תוכנית, ורק כשתלחץ ״נסח issue״ ותאשר — משהו ירוץ.</p>`;
@@ -42,11 +43,12 @@
 
   // ---------- keys (BYOK, local only) ----------
   function refreshKeyState() {
+    if (!$("chat-key-state")) return;
     $("chat-key-state").textContent =
       "NVIDIA: " + (localStorage.getItem(LS.nvidia) ? "שמור בדפדפן הזה ✓" : "לא הוזן") +
       " · GitHub: " + (localStorage.getItem(LS.github) ? "שמור בדפדפן הזה ✓" : "לא הוזן (אפשר לפתוח issue ידנית)");
   }
-  $("chat-save-keys").addEventListener("click", () => {
+  if ($("chat-save-keys")) $("chat-save-keys").addEventListener("click", () => {
     const n = $("chat-nvidia-key").value.trim(), g = $("chat-github-token").value.trim();
     if (n) localStorage.setItem(LS.nvidia, n);
     if (g) localStorage.setItem(LS.github, g);
@@ -54,7 +56,7 @@
     refreshKeyState();
     say("assistant", "המפתחות נשמרו רק בדפדפן הזה. הם לא נשלחים לריפו, לא ל־issue ולא ללוג.");
   });
-  $("chat-delete-keys").addEventListener("click", () => {
+  if ($("chat-delete-keys")) $("chat-delete-keys").addEventListener("click", () => {
     localStorage.removeItem(LS.nvidia); localStorage.removeItem(LS.github);
     localStorage.removeItem("byok_key");
     refreshKeyState();
@@ -108,7 +110,7 @@
 
   async function sendChat(text) {
     if (busy) return;
-    busy = true; $("chat-send").disabled = true;
+    busy = true; if ($("chat-send")) $("chat-send").disabled = true;
     try {
       const live = lastIssue ? "\n\n[LIVE STATUS - real data]\n" + C.summarizeLive(lastStatus, lastRun, lastIssue) : "";
       const msgs = [{ role: "system", content: SYSTEM + live }]
@@ -118,20 +120,20 @@
     } catch (e) {
       say("assistant", "שגיאה: " + C.stripSecrets(e.message) +
         " אם זו חסימת CORS מהדפדפן, התכנון עדיין אפשרי ידנית והבנייה דרך GitHub עובדת.");
-    } finally { busy = false; $("chat-send").disabled = false; }
+    } finally { busy = false; if ($("chat-send")) $("chat-send").disabled = false; }
   }
 
-  $("chat-send").addEventListener("click", () => {
+  if ($("chat-send")) $("chat-send").addEventListener("click", () => {
     const text = $("chat-input").value.trim();
     if (!text) return;
     $("chat-input").value = "";
     say("user", text);
     sendChat(text);
   });
-  $("chat-input").addEventListener("keydown", e => {
+  if ($("chat-input")) $("chat-input").addEventListener("keydown", e => {
     if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); $("chat-send").click(); }
   });
-  $("chat-clear").addEventListener("click", () => { history = []; saveHistory(); renderChat(); });
+  if ($("chat-clear")) $("chat-clear").addEventListener("click", () => { history = []; saveHistory(); renderChat(); });
 
   // ---------- live status (real data only) ----------
   function ghHeaders() {
@@ -155,23 +157,24 @@
         }
       } catch (e) { /* public rate limit: status.json still shown */ }
     }
+    if (!$("chat-live")) return;
     $("chat-live").textContent = lastIssue
       ? C.summarizeLive(lastStatus, lastRun, lastIssue)
       : "עוד לא נפתח issue מהצ׳אט הזה. כשתאשר טיוטה, הסטטוס החי יופיע כאן.";
     $("chat-stop").disabled = !(lastRun && lastRun.status !== "completed");
     $("chat-rerun").disabled = !(lastRun && lastRun.status === "completed");
   }
-  $("chat-status-btn").addEventListener("click", async () => {
+  if ($("chat-status-btn")) $("chat-status-btn").addEventListener("click", async () => {
     await refreshLive();
     say("assistant", lastIssue
       ? C.summarizeLive(lastStatus, lastRun, lastIssue)
       : "אין בנייה פעילה מהצ׳אט הזה, אז אין מה לדווח. אנחנו במצב תכנון.");
   });
-  refreshLive();
-  setInterval(refreshLive, 20000);
+  if ($("chat-live")) { refreshLive(); setInterval(refreshLive, 20000); }
+  else refreshLive(); // chat page: keep lastStatus fresh for "מה קורה?"
 
   // ---------- stop / rerun (GitHub reality, honestly labelled) ----------
-  $("chat-stop").addEventListener("click", async () => {
+  if ($("chat-stop")) $("chat-stop").addEventListener("click", async () => {
     if (!lastRun) return;
     if (!localStorage.getItem(LS.github)) { say("assistant", "לעצירה צריך טוקן GitHub (Actions write). הזן אותו למטה, או עצור מהקישור לריצה."); return; }
     if (!confirm("לעצור את ריצה #" + lastRun.id + "?")) return;
@@ -181,7 +184,7 @@
       "העצירה נכשלה: HTTP " + r.status + ". בדוק שלטוקן יש Actions write על manager-app.");
     setTimeout(refreshLive, 3000);
   });
-  $("chat-rerun").addEventListener("click", async () => {
+  if ($("chat-rerun")) $("chat-rerun").addEventListener("click", async () => {
     if (!lastRun) return;
     if (!localStorage.getItem(LS.github)) { say("assistant", "להרצה מחדש צריך טוקן GitHub (Actions write)."); return; }
     if (!confirm("להריץ מחדש את ריצה #" + lastRun.id + " מההתחלה? (זה rerun, לא המשך מאמצע)")) return;
@@ -208,7 +211,7 @@
     $("chat-draft-preview").value = draft.title + "\n\n" + draft.body;
     $("chat-draft-box").scrollIntoView({ behavior: "smooth", block: "start" });
   }
-  $("chat-draft-btn").addEventListener("click", async () => {
+  if ($("chat-draft-btn")) $("chat-draft-btn").addEventListener("click", async () => {
     const userText = history.filter(m => m.role === "user").map(m => m.content).join("\n");
     if (!userText) { say("assistant", "כתוב קודם בצ׳אט מה לבנות, ואז אנסח issue."); return; }
     // Prefill fields from the conversation; the model (if key present)
@@ -231,13 +234,14 @@
     say("assistant", "הטיוטה מוכנה למטה. ערוך מה שצריך, ורק אישור מפורש פותח issue ומפעיל בנייה.");
   });
   ["chat-draft-title", "chat-draft-type", "chat-draft-dest", "chat-draft-repo",
-   "chat-draft-request", "chat-draft-plan"].forEach(id =>
+   "chat-draft-request", "chat-draft-plan"].forEach(id => {
+    if (!$(id)) return;
     $(id).addEventListener("input", () => {
       const d = currentDraft();
       if (!d.error) $("chat-draft-preview").value = d.title + "\n\n" + d.body;
-    }));
+    }); });
 
-  $("chat-approve").addEventListener("click", async () => {
+  if ($("chat-approve")) $("chat-approve").addEventListener("click", async () => {
     const draft = currentDraft();
     if (draft.error) { say("assistant", draft.error); return; }
     if (!localStorage.getItem(LS.github)) {
@@ -264,12 +268,12 @@
         ". בדוק שלטוקן יש Issues write על manager-app בלבד. אפשר גם לפתוח ידנית מהכפתור השני.");
     }
   });
-  $("chat-manual").addEventListener("click", () => {
+  if ($("chat-manual")) $("chat-manual").addEventListener("click", () => {
     const draft = currentDraft();
     if (draft.error) { say("assistant", draft.error); return; }
     window.open(C.prefilledIssueUrl(draft), "_blank");
   });
-  $("chat-followup").addEventListener("click", () => {
+  if ($("chat-followup")) $("chat-followup").addEventListener("click", () => {
     if (!lastIssue) { say("assistant", "אין issue קודם מהצ׳אט הזה להמשיך ממנו."); return; }
     $("chat-draft-request").value = "המשך/תיקון ל־issue #" + lastIssue.number + " (" + lastIssue.html_url + ").\n" +
       C.summarizeLive(lastStatus, lastRun, lastIssue) + "\n\nמה לשנות: ";
