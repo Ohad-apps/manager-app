@@ -1,7 +1,11 @@
-# Lessons
+# Lessons — historical record only
 
-Each lesson is loaded into the builder context only when relevant to the task.
-Builder context is scoped: spec + relevant lessons + target repo. Never the whole repo.
+**Owner decision 2026-12-31: lessons are NOT injected into any builder
+prompt or context** (not the OpenCode context, not the APK builder).
+This file and `errors.json` are kept as a record for the platform and
+for Ohad. The builder receives spec + plan + packet + genre skills,
+and the deterministic gates enforce what matters. Do not re-add
+injection without the owner's explicit approval.
 
 ## Identity check
 - QA must verify the built thing is the ordered thing (title, core features), not only that a page loads. Warzone's map was replaced by a tasks app and QA passed it.
@@ -198,3 +202,19 @@ browser localStorage, minimal GitHub token (manager-app only, Issues +
 Actions write). Planning mode builds nothing; draft + separate approval
 opens the issue as ohadiyy, keeping the author gate. Live answers come
 from status.json/run data only. Rerun is labelled rerun, not resume.
+
+## No lessons for the builder (owner, 2026-12-31)
+lessons() returned only the first 3000 chars of this file (4000 in the
+OpenCode context), so the builder saw only the oldest lessons,
+including cancelled rules (thinking off, no fallback, 120s silence),
+and never the newer ones. Owner decision: remove lesson injection
+entirely rather than curate it. Gates/packet/skills unchanged.
+
+## Builder + critic only (owner, 2026-12-31)
+Planning moved to the chat with Ohad; the issue is the plan/spec.
+Internal planner/researcher/designer/tester agents, mockup and
+builder packet removed from the run. One OpenCode builder (Ultra,
+high thinking) + one critic (mechanical gates, then vision judge
+against the issue plan, one focused repair). Deterministic Type
+routing, stub types stop visibly, APK explicit only, 503-publish
+marked, visible model fallback, no lessons to the builder.
