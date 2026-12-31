@@ -651,12 +651,23 @@
   },
   {
    "id": "E-060",
-   "project": "manager-app/carstc",
-   "category": "visual-qa",
-   "error": "visual QA skipped: visual judge failed on all models/variants nvidia/nemotron-3.5-super-vl-120b-a12b 720px/q72=86201B, nvidia/nemotron-3.5-super-vl-120b-a12b 480px/q58=62504B, nvidia/nemotron-3.5-supe",
-   "cause": "vision model 503/unavailable after retry",
-   "fix": "reported skipped in status/meta, not passed",
-   "check": "visual-skipped flag; screenshots in artifacts",
+   "project": "manager-app",
+   "category": "pipeline",
+   "error": "Builder received only lessons.md[:3000] (OpenCode context [:4000]): oldest lessons incl. cancelled rules (thinking off, no fallback, 120s silence); newer lessons never reached it",
+   "cause": "lessons() truncated by file head while the file grew to 11374 chars; header claimed relevance loading that the code never did",
+   "fix": "owner decision 2026-12-31: no lessons injected into any builder prompt/context (OpenCode + APK); registry kept as historical record only; UI rebuilt chat-first in the same change",
+   "check": "test_pipeline asserts build.py has no lessons injection (no lessons() def/call, no context/lessons.md, no 'Lessons:' prompt block)",
+   "count": 1,
+   "date": "2026-12-31"
+  },
+  {
+   "id": "E-061",
+   "project": "manager-app",
+   "category": "pipeline",
+   "error": "Internal planner/researcher/designer/tester agents duplicated the planning already done in chat with Ohad, spending requests and diluting the builder context (mockup/packet/lessons)",
+   "cause": "pipeline grew role by role 2026-12-28..30; owner simplified 2026-12-31",
+   "fix": "builder+critic only: deterministic plan/spec from the issue, OpenCode builder reads issue.md, critic = mechanical gates + vision judge vs issue plan with one focused repair; UI shows builder+critic only",
+   "check": "test_pipeline builder+critic-only assertions (AGENTS, no planner/researcher/designer labels, issue_plan_spec routing incl. rust stub + explicit APK)",
    "count": 1,
    "date": "2026-12-31"
   }
