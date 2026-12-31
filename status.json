@@ -30,8 +30,8 @@
    "note": "OpenCode בונה"
   },
   "critic": {
-   "state": "working",
-   "note": "שערים מכניים, אז מבקר (סבב 1)"
+   "state": "failed",
+   "note": "identity: app does not mention 'דף נחיתה כולל liquid glass בשביל חברת נדלן מצליח"
   }
  }
 }
